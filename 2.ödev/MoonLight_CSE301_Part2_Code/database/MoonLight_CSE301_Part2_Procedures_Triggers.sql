@@ -298,6 +298,18 @@ BEGIN
   END IF;
 END $$
 
+-- T7. Every stock change refreshes LastUpdated and keeps Product.Status in line with the stock.
+DROP TRIGGER IF EXISTS trg_inventory_before_update $$
+CREATE TRIGGER trg_inventory_before_update BEFORE UPDATE ON Inventory FOR EACH ROW
+BEGIN
+  SET NEW.LastUpdated = NOW();
+  IF NEW.Quantity = 0 AND OLD.Quantity > 0 THEN
+    UPDATE Product SET Status = 'OUT_OF_STOCK' WHERE ProductID = NEW.ProductID AND Status = 'ACTIVE';
+  ELSEIF NEW.Quantity > 0 AND OLD.Quantity = 0 THEN
+    UPDATE Product SET Status = 'ACTIVE' WHERE ProductID = NEW.ProductID AND Status = 'OUT_OF_STOCK';
+  END IF;
+END $$
+
 DELIMITER ;
 
 -- End of file
