@@ -18,3 +18,9 @@ Aşağıdaki bağlantılar 13 Kasım sürümüne gider. Test bağlantıları ilg
 Bir sipariş birden çok ürün satırı içerebilir. [Orders ve OrderItem tablosu](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/database/MoonLight_CSE301_Part1_DB.sql#L125-L147) bu ilişkiyi `OrderID` üzerinden kurar. Her satırda ürün adedinin pozitif olması gerekir.
 
 [Database.call](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/backend/app/database.py#L41-L63) prosedür parametrelerini sorgudan ayrı iletir. [E2 ölçümünde](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/tools/efficiency_results.json#L28-L50) aynı müşterinin sipariş geçmişi için ayrı sorgular 24 gidiş-dönüş gerektirirken birleştirilmiş sorgu tek gidiş-dönüşle tamamlanır. Bu sonuç deneyde kullanılan örnek veriye aittir.
+
+## Emre Sefa Kazan · Giriş, oturum ve ürün kataloğu
+
+[Giriş ve çıkış kodu](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/backend/app/routers/auth.py#L31-L51) e-posta adresini standartlaştırır, parola doğrulamasını yapar ve hesap etkinse oturumu başlatır. [Katalog katmanı](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/backend/app/repositories.py#L25-L31) arama, kategori ve sıralama tercihlerini prosedüre iletir.
+
+[Web testi](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/tests/test_web.py#L44-L52) yanlış parola ve kayıtlı olmayan e-posta için aynı hata mesajını bekler. Oturum açmadan sepete giden ziyaretçi giriş ekranına yönlendirilir.
