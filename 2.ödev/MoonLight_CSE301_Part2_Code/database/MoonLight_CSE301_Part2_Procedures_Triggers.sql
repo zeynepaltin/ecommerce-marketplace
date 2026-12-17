@@ -360,6 +360,32 @@ BEGIN
   ORDER BY sh.ShipmentID;
 END $$
 
+-- D7. Cancel an order that has not been shipped yet. Stock is restored by trg_orders_after_update.
+DROP PROCEDURE IF EXISTS sp_cancel_order $$
+CREATE PROCEDURE sp_cancel_order(IN p_customer_id INT, IN p_order_id INT)
+BEGIN
+  DECLARE v_status VARCHAR(20);
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+  SELECT Status INTO v_status FROM Orders WHERE OrderID = p_order_id AND CustomerID = p_customer_id;
+  IF v_status IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Order not found.';
+  END IF;
+  IF v_status NOT IN ('PENDING', 'PROCESSING') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only pending or processing orders can be cancelled.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM Shipment WHERE OrderID = p_order_id AND Status IN ('SHIPPED', 'DELIVERED')) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Part of this order has already been shipped, so it can no longer be cancelled.';
+  END IF;
+  START TRANSACTION;
+    DELETE si FROM ShipmentItem si JOIN Shipment sh ON sh.ShipmentID = si.ShipmentID WHERE sh.OrderID = p_order_id;
+    DELETE FROM Shipment WHERE OrderID = p_order_id;
+    UPDATE Payment SET Status = CASE Status WHEN 'COMPLETED' THEN 'REFUNDED' WHEN 'PENDING' THEN 'FAILED' ELSE Status END
+    WHERE OrderID = p_order_id;
+    UPDATE Orders SET Status = 'CANCELLED' WHERE OrderID = p_order_id;
+  COMMIT;
+  SELECT p_order_id AS OrderID;
+END $$
+
 -- =====================================================================
 -- E. SELLER OPERATIONS
 -- =====================================================================

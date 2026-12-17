@@ -40,6 +40,7 @@ class CustomerRepository(Repository):
     def add_address(self, cid, city, district, line): return self.db.one("sp_add_address", cid, city, district, line)
     def place_order(self, cid, address_id, method): return self.db.one("sp_place_order", cid, address_id, method)
     def orders(self, cid):                          return self.db.call("sp_get_customer_orders", cid)
+    def cancel_order(self, cid, oid):               return self.db.one("sp_cancel_order", cid, oid)
 
 
 class OrderRepository(Repository):
