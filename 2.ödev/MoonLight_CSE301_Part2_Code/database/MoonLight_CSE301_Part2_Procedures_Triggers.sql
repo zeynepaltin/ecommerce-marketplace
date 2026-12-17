@@ -261,6 +261,40 @@ END $$
 -- D. ORDERS, PAYMENTS AND REVIEWS (CUSTOMER)
 -- =====================================================================
 
+-- D1. Checkout: converts the cart into an order in a single transaction.
+--     Stock checks, unit prices, stock deduction and the order total are
+--     handled by the OrderItem triggers (see section G), so stock is
+--     deducted exactly once. Payment processing is simulated.
+DROP PROCEDURE IF EXISTS sp_place_order $$
+CREATE PROCEDURE sp_place_order(IN p_customer_id INT, IN p_address_id INT, IN p_method VARCHAR(30))
+BEGIN
+  DECLARE v_cart_id INT;
+  DECLARE v_order_id INT;
+  DECLARE v_total DECIMAL(12,2);
+  DECLARE v_lines INT DEFAULT 0;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+  IF p_method NOT IN ('CREDIT_CARD', 'DEBIT_CARD', 'BANK_TRANSFER', 'DIGITAL_WALLET') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Please select a valid payment method.';
+  END IF;
+  SELECT CartID INTO v_cart_id FROM Cart WHERE CustomerID = p_customer_id;
+  SELECT COUNT(*) INTO v_lines FROM CartItem WHERE CartID = v_cart_id;
+  IF v_cart_id IS NULL OR v_lines = 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Your cart is empty.';
+  END IF;
+  START TRANSACTION;
+    INSERT INTO Orders (CustomerID, AddressID, OrderDate, TotalAmount, Status)
+    VALUES (p_customer_id, p_address_id, NOW(), 0, 'PENDING');
+    SET v_order_id = LAST_INSERT_ID();
+    INSERT INTO OrderItem (OrderID, ProductID, Quantity, UnitPrice)
+    SELECT v_order_id, ci.ProductID, ci.Quantity, 0 FROM CartItem ci WHERE ci.CartID = v_cart_id;
+    SELECT TotalAmount INTO v_total FROM Orders WHERE OrderID = v_order_id;
+    INSERT INTO Payment (OrderID, Amount, PaymentMethod, Status) VALUES (v_order_id, v_total, p_method, 'COMPLETED');
+    UPDATE Orders SET Status = 'PROCESSING' WHERE OrderID = v_order_id;
+    DELETE FROM CartItem WHERE CartID = v_cart_id;
+  COMMIT;
+  SELECT v_order_id AS OrderID, v_total AS TotalAmount;
+END $$
+
 -- D2. Order history of a customer. Joins 4 tables (Orders, Address, OrderItem, Product).
 DROP PROCEDURE IF EXISTS sp_get_customer_orders $$
 CREATE PROCEDURE sp_get_customer_orders(IN p_customer_id INT)
