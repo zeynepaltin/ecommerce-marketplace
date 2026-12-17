@@ -53,6 +53,31 @@ def cart_update(request: Request, product_id: int = Form(...), quantity: int = F
     return redirect("/cart")
 
 
+@router.get("/checkout")
+def checkout_form(request: Request, user=Depends(customer_only), db: Database = Depends(get_db)):
+    repo = CustomerRepository(db)
+    items = repo.cart(user["customer_id"])
+    if not items:
+        SessionManager.flash(request, "Your cart is empty.", "warning")
+        return redirect("/cart")
+    return render(request, "checkout.html", items=items, total=sum(i["LineTotal"] for i in items),
+                  addresses=repo.addresses(user["customer_id"]), methods=METHODS)
+
+
+@router.post("/checkout")
+def checkout(request: Request, address_id: int = Form(...), method: str = Form(...),
+             user=Depends(customer_only), db: Database = Depends(get_db)):
+    try:
+        order = CustomerRepository(db).place_order(user["customer_id"], address_id, method)
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+        return redirect("/checkout")
+    request.session["cart_count"] = 0
+    request.session["last_order_id"] = order["OrderID"]
+    SessionManager.flash(request, f"Thank you! Order #{order['OrderID']} has been placed and paid.")
+    return redirect(f"/orders/{order['OrderID']}")
+
+
 @router.get("/orders")
 def orders(request: Request, user=Depends(customer_only), db: Database = Depends(get_db)):
     return render(request, "orders.html", orders=CustomerRepository(db).orders(user["customer_id"]))

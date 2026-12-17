@@ -38,6 +38,7 @@ class CustomerRepository(Repository):
     def cart_update(self, cid, pid, qty):           return int(self.db.one("sp_cart_update", cid, pid, qty)["CartCount"])
     def addresses(self, cid):                       return self.db.call("sp_list_addresses", cid)
     def add_address(self, cid, city, district, line): return self.db.one("sp_add_address", cid, city, district, line)
+    def place_order(self, cid, address_id, method): return self.db.one("sp_place_order", cid, address_id, method)
     def orders(self, cid):                          return self.db.call("sp_get_customer_orders", cid)
 
 
