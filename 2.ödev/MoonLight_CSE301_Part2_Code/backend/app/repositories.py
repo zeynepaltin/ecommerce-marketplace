@@ -59,3 +59,4 @@ class SellerRepository(Repository):
     def update_product(self, sid, pid, name, price, cat, status):
         return self.db.one("sp_seller_update_product", sid, pid, name, price, cat, status)
     def update_stock(self, sid, pid, qty):          return self.db.one("sp_seller_update_stock", sid, pid, qty)
+    def pending_items(self, sid):                   return self.db.call("sp_seller_pending_items", sid)

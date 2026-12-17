@@ -501,6 +501,22 @@ BEGIN
   SELECT p_product_id AS ProductID;
 END $$
 
+-- E7. Order items of the seller that are paid but not yet in a shipment.
+--     Joins 6 tables (OrderItem, Product, Orders, Customer, Address, ShipmentItem).
+DROP PROCEDURE IF EXISTS sp_seller_pending_items $$
+CREATE PROCEDURE sp_seller_pending_items(IN p_seller_id INT)
+BEGIN
+  SELECT o.OrderID, o.OrderDate, cu.FullName, a.City, a.District, oi.OrderItemID, p.ProductName, oi.Quantity
+  FROM OrderItem oi
+  JOIN Product  p  ON p.ProductID   = oi.ProductID
+  JOIN Orders   o  ON o.OrderID     = oi.OrderID
+  JOIN Customer cu ON cu.CustomerID = o.CustomerID
+  JOIN Address  a  ON a.AddressID   = o.AddressID
+  LEFT JOIN ShipmentItem si ON si.OrderItemID = oi.OrderItemID
+  WHERE p.SellerID = p_seller_id AND o.Status = 'PROCESSING' AND si.ShipmentItemID IS NULL
+  ORDER BY o.OrderDate, o.OrderID, oi.OrderItemID;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
