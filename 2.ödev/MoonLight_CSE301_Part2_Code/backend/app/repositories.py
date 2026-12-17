@@ -16,6 +16,10 @@ class Repository:
         self.db = db
 
 
+class AccountRepository(Repository):
+    def by_email(self, email):                      return self.db.one("sp_get_user_by_email", email)
+
+
 class CatalogRepository(Repository):
     def categories(self):                           return self.db.call("sp_list_categories")
     def browse(self, category, search, sort, limit, offset):

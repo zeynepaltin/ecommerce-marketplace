@@ -52,3 +52,6 @@ def product_detail(request: Request, product_id: int, db: Database = Depends(get
     return render(request, "product_detail.html", product=product, reviews=repo.reviews(product_id))
 
 
+@router.get("/account")
+def account(request: Request, user: dict = Depends(require_role())):
+    return render(request, "account.html")
