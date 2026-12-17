@@ -40,3 +40,28 @@ def dashboard(request: Request, user=Depends(admin_only), db: Database = Depends
                   top=repo.top_sellers(5), online=tracker.online())
 
 
+@router.get("/users")
+def users(request: Request, role: str = "", status: str = "", q: str = "", page: int = 1,
+          user=Depends(admin_only), db: Database = Depends(get_db)):
+    repo = AdminRepository(db)
+    pager = Pager(page, repo.count_users(role, status, q.strip()), PAGE)
+    return render(request, "admin/users.html", users=repo.users(role, status, q.strip(), PAGE, pager.offset),
+                  pager=pager, role=role, status=status, q=q)
+
+
+@router.post("/users/{user_id}/status")
+def set_user_status(request: Request, user_id: int, status: str = Form(...), user=Depends(admin_only),
+                    db: Database = Depends(get_db)):
+    run(request, lambda: AdminRepository(db).set_user_status(user["id"], user_id, status),
+        f"Account #{user_id} is now {status.lower()}.")
+    return redirect(back(request, "/admin/users"))
+
+
+@router.post("/sellers/{seller_id}/status")
+def set_seller_status(request: Request, seller_id: int, status: str = Form(...), user=Depends(admin_only),
+                      db: Database = Depends(get_db)):
+    run(request, lambda: AdminRepository(db).set_seller_status(seller_id, status),
+        f"Store #{seller_id} is now {status.lower()}.")
+    return redirect(back(request, "/admin/users?role=SELLER"))
+
+

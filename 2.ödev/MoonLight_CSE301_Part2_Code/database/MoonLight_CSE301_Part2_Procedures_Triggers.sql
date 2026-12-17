@@ -645,6 +645,71 @@ BEGIN
   LIMIT p_limit;
 END $$
 
+-- F4. User list with filters and pagination. Joins 3 tables (Users, Customer, Seller).
+DROP PROCEDURE IF EXISTS sp_admin_list_users $$
+CREATE PROCEDURE sp_admin_list_users(IN p_role VARCHAR(20), IN p_status VARCHAR(20), IN p_search VARCHAR(100),
+                                     IN p_limit INT, IN p_offset INT)
+BEGIN
+  SELECT u.UserID, u.Email, u.Role, u.Status, COALESCE(c.FullName, s.StoreName, 'Administrator') AS DisplayName,
+         s.SellerID, s.Status AS SellerStatus
+  FROM Users u
+  LEFT JOIN Customer c ON c.UserID = u.UserID
+  LEFT JOIN Seller   s ON s.UserID = u.UserID
+  WHERE (p_role IS NULL OR p_role = '' OR u.Role = p_role)
+    AND (p_status IS NULL OR p_status = '' OR u.Status = p_status OR s.Status = p_status)
+    AND (p_search IS NULL OR p_search = '' OR u.Email LIKE CONCAT('%', p_search, '%')
+         OR c.FullName LIKE CONCAT('%', p_search, '%') OR s.StoreName LIKE CONCAT('%', p_search, '%'))
+  ORDER BY u.UserID
+  LIMIT p_limit OFFSET p_offset;
+END $$
+
+-- F5. Number of users matching the same filter.
+DROP PROCEDURE IF EXISTS sp_admin_count_users $$
+CREATE PROCEDURE sp_admin_count_users(IN p_role VARCHAR(20), IN p_status VARCHAR(20), IN p_search VARCHAR(100))
+BEGIN
+  SELECT COUNT(*) AS Total
+  FROM Users u
+  LEFT JOIN Customer c ON c.UserID = u.UserID
+  LEFT JOIN Seller   s ON s.UserID = u.UserID
+  WHERE (p_role IS NULL OR p_role = '' OR u.Role = p_role)
+    AND (p_status IS NULL OR p_status = '' OR u.Status = p_status OR s.Status = p_status)
+    AND (p_search IS NULL OR p_search = '' OR u.Email LIKE CONCAT('%', p_search, '%')
+         OR c.FullName LIKE CONCAT('%', p_search, '%') OR s.StoreName LIKE CONCAT('%', p_search, '%'));
+END $$
+
+-- F6. Activate, suspend or deactivate an account (seller profile kept consistent).
+DROP PROCEDURE IF EXISTS sp_admin_set_user_status $$
+CREATE PROCEDURE sp_admin_set_user_status(IN p_admin_user_id INT, IN p_user_id INT, IN p_status VARCHAR(20))
+BEGIN
+  IF p_status NOT IN ('ACTIVE', 'SUSPENDED', 'INACTIVE') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid account status.';
+  END IF;
+  IF p_admin_user_id = p_user_id THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You cannot change the status of your own account.';
+  END IF;
+  UPDATE Users SET Status = p_status WHERE UserID = p_user_id;
+  IF p_status = 'SUSPENDED' THEN
+    UPDATE Seller SET Status = 'SUSPENDED' WHERE UserID = p_user_id;
+  ELSEIF p_status = 'ACTIVE' THEN
+    UPDATE Seller SET Status = 'ACTIVE' WHERE UserID = p_user_id AND Status = 'SUSPENDED';
+  END IF;
+  SELECT p_user_id AS UserID;
+END $$
+
+-- F7. Approve or suspend a store (account status kept consistent).
+DROP PROCEDURE IF EXISTS sp_admin_set_seller_status $$
+CREATE PROCEDURE sp_admin_set_seller_status(IN p_seller_id INT, IN p_status VARCHAR(20))
+BEGIN
+  IF p_status NOT IN ('ACTIVE', 'PENDING', 'SUSPENDED') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid store status.';
+  END IF;
+  UPDATE Seller SET Status = p_status WHERE SellerID = p_seller_id;
+  UPDATE Users u JOIN Seller s ON s.UserID = u.UserID
+  SET u.Status = IF(p_status = 'SUSPENDED', 'SUSPENDED', IF(u.Status = 'SUSPENDED', 'ACTIVE', u.Status))
+  WHERE s.SellerID = p_seller_id;
+  SELECT p_seller_id AS SellerID;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
@@ -770,6 +835,15 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM Orders o JOIN OrderItem oi ON oi.OrderID = o.OrderID
                  WHERE o.CustomerID = NEW.CustomerID AND oi.ProductID = NEW.ProductID AND o.Status = 'DELIVERED') THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You can only review products that have been delivered to you.';
+  END IF;
+END $$
+
+-- T11. Suspending a store withdraws all of its products from sale.
+DROP TRIGGER IF EXISTS trg_seller_after_update $$
+CREATE TRIGGER trg_seller_after_update AFTER UPDATE ON Seller FOR EACH ROW
+BEGIN
+  IF NEW.Status = 'SUSPENDED' AND OLD.Status <> 'SUSPENDED' THEN
+    UPDATE Product SET Status = 'INACTIVE' WHERE SellerID = NEW.SellerID AND Status <> 'INACTIVE';
   END IF;
 END $$
 
