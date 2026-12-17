@@ -239,6 +239,44 @@ BEGIN
 END $$
 
 -- =====================================================================
+-- E. SELLER OPERATIONS
+-- =====================================================================
+
+-- E1. Seller dashboard figures (revenue sub-query joins OrderItem, Product, Orders).
+DROP PROCEDURE IF EXISTS sp_seller_dashboard $$
+CREATE PROCEDURE sp_seller_dashboard(IN p_seller_id INT)
+BEGIN
+  SELECT
+    (SELECT COUNT(*) FROM Product WHERE SellerID = p_seller_id) AS ProductCount,
+    (SELECT COUNT(*) FROM Product WHERE SellerID = p_seller_id AND Status = 'ACTIVE') AS ActiveProducts,
+    (SELECT COUNT(*) FROM Product p JOIN Inventory i ON i.ProductID = p.ProductID
+      WHERE p.SellerID = p_seller_id AND i.Quantity < 10 AND p.Status <> 'INACTIVE') AS LowStock,
+    (SELECT COALESCE(SUM(oi.Quantity * oi.UnitPrice), 0)
+       FROM OrderItem oi JOIN Product p ON p.ProductID = oi.ProductID JOIN Orders o ON o.OrderID = oi.OrderID
+      WHERE p.SellerID = p_seller_id AND o.Status <> 'CANCELLED') AS Revenue,
+    (SELECT COUNT(*) FROM OrderItem oi JOIN Product p ON p.ProductID = oi.ProductID JOIN Orders o ON o.OrderID = oi.OrderID
+       LEFT JOIN ShipmentItem si ON si.OrderItemID = oi.OrderItemID
+      WHERE p.SellerID = p_seller_id AND o.Status = 'PROCESSING' AND si.ShipmentItemID IS NULL) AS ItemsToShip,
+    (SELECT COUNT(*) FROM Shipment WHERE SellerID = p_seller_id AND Status IN ('PREPARING', 'SHIPPED')) AS OpenShipments,
+    (SELECT ROUND(AVG(r.Rating), 2) FROM Review r JOIN Product p ON p.ProductID = r.ProductID
+      WHERE p.SellerID = p_seller_id) AS AvgRating;
+END $$
+
+-- E2. Best-selling products of a seller. Joins 3 tables (Product, OrderItem, Orders).
+DROP PROCEDURE IF EXISTS sp_seller_top_products $$
+CREATE PROCEDURE sp_seller_top_products(IN p_seller_id INT, IN p_limit INT)
+BEGIN
+  SELECT p.ProductID, p.ProductName, SUM(oi.Quantity) AS UnitsSold, SUM(oi.Quantity * oi.UnitPrice) AS Revenue
+  FROM Product p
+  JOIN OrderItem oi ON oi.ProductID = p.ProductID
+  JOIN Orders    o  ON o.OrderID    = oi.OrderID
+  WHERE p.SellerID = p_seller_id AND o.Status <> 'CANCELLED'
+  GROUP BY p.ProductID, p.ProductName
+  ORDER BY Revenue DESC
+  LIMIT p_limit;
+END $$
+
+-- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
 

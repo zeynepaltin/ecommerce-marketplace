@@ -36,3 +36,8 @@ class CustomerRepository(Repository):
     def cart_count(self, cid):                      return int(self.db.one("sp_get_cart_count", cid)["CartCount"])
     def cart_add(self, cid, pid, qty):              return int(self.db.one("sp_cart_add", cid, pid, qty)["CartCount"])
     def cart_update(self, cid, pid, qty):           return int(self.db.one("sp_cart_update", cid, pid, qty)["CartCount"])
+
+
+class SellerRepository(Repository):
+    def dashboard(self, sid):                       return self.db.one("sp_seller_dashboard", sid)
+    def top_products(self, sid, limit=5):           return self.db.call("sp_seller_top_products", sid, limit)
