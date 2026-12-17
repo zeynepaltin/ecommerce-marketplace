@@ -145,3 +145,46 @@ CREATE TABLE `OrderItem` (
   CONSTRAINT `fk_orderitem_productid` FOREIGN KEY (`ProductID`) REFERENCES `Product` (`ProductID`),
   CONSTRAINT chk_orderitem_quantity CHECK (Quantity > 0)
 ) ENGINE=InnoDB;
+
+CREATE TABLE `Payment` (
+  `PaymentID` INT NOT NULL AUTO_INCREMENT,
+  `OrderID` INT NOT NULL,
+  `Amount` DECIMAL(12,2) NOT NULL,
+  `PaymentMethod` VARCHAR(30) NOT NULL,
+  `Status` VARCHAR(20) NOT NULL,
+  PRIMARY KEY (`PaymentID`),
+  CONSTRAINT `fk_payment_orderid` FOREIGN KEY (`OrderID`) REFERENCES `Orders` (`OrderID`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `Shipment` (
+  `ShipmentID` INT NOT NULL AUTO_INCREMENT,
+  `OrderID` INT NOT NULL,
+  `SellerID` INT NOT NULL,
+  `TrackingNumber` VARCHAR(100),
+  `Status` VARCHAR(20) NOT NULL,
+  PRIMARY KEY (`ShipmentID`),
+  CONSTRAINT `fk_shipment_orderid` FOREIGN KEY (`OrderID`) REFERENCES `Orders` (`OrderID`),
+  CONSTRAINT `fk_shipment_sellerid` FOREIGN KEY (`SellerID`) REFERENCES `Seller` (`SellerID`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `ShipmentItem` (
+  `ShipmentItemID` INT NOT NULL AUTO_INCREMENT,
+  `ShipmentID` INT NOT NULL,
+  `OrderItemID` INT NOT NULL,
+  PRIMARY KEY (`ShipmentItemID`),
+  UNIQUE (`OrderItemID`),
+  CONSTRAINT `fk_shipmentitem_shipmentid` FOREIGN KEY (`ShipmentID`) REFERENCES `Shipment` (`ShipmentID`),
+  CONSTRAINT `fk_shipmentitem_orderitemid` FOREIGN KEY (`OrderItemID`) REFERENCES `OrderItem` (`OrderItemID`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `Review` (
+  `ReviewID` INT NOT NULL AUTO_INCREMENT,
+  `CustomerID` INT NOT NULL,
+  `ProductID` INT NOT NULL,
+  `Rating` INT NOT NULL,
+  `Comment` TEXT,
+  PRIMARY KEY (`ReviewID`),
+  CONSTRAINT `fk_review_customerid` FOREIGN KEY (`CustomerID`) REFERENCES `Customer` (`CustomerID`),
+  CONSTRAINT `fk_review_productid` FOREIGN KEY (`ProductID`) REFERENCES `Product` (`ProductID`),
+  CONSTRAINT chk_review_rating CHECK (Rating BETWEEN 1 AND 5)
+) ENGINE=InnoDB;
