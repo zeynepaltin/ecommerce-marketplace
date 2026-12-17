@@ -183,6 +183,61 @@ BEGIN
   WHERE ca.CustomerID = p_customer_id;
 END $$
 
+-- C3. Add a product to the cart (creates the cart on first use).
+DROP PROCEDURE IF EXISTS sp_cart_add $$
+CREATE PROCEDURE sp_cart_add(IN p_customer_id INT, IN p_product_id INT, IN p_qty INT)
+BEGIN
+  DECLARE v_cart_id INT;
+  DECLARE v_stock INT;
+  DECLARE v_in_cart INT DEFAULT 0;
+  IF p_qty IS NULL OR p_qty <= 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Quantity must be at least 1.';
+  END IF;
+  SELECT i.Quantity INTO v_stock
+  FROM Product p JOIN Seller s ON s.SellerID = p.SellerID JOIN Inventory i ON i.ProductID = p.ProductID
+  WHERE p.ProductID = p_product_id AND p.Status = 'ACTIVE' AND s.Status = 'ACTIVE';
+  IF v_stock IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This product is currently not available.';
+  END IF;
+  SELECT CartID INTO v_cart_id FROM Cart WHERE CustomerID = p_customer_id;
+  IF v_cart_id IS NULL THEN
+    INSERT INTO Cart (CustomerID, CreatedAt) VALUES (p_customer_id, NOW());
+    SET v_cart_id = LAST_INSERT_ID();
+  END IF;
+  SELECT COALESCE(MAX(Quantity), 0) INTO v_in_cart FROM CartItem WHERE CartID = v_cart_id AND ProductID = p_product_id;
+  IF v_in_cart + p_qty > v_stock THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The requested quantity exceeds the available stock.';
+  END IF;
+  IF v_in_cart > 0 THEN
+    UPDATE CartItem SET Quantity = Quantity + p_qty WHERE CartID = v_cart_id AND ProductID = p_product_id;
+  ELSE
+    INSERT INTO CartItem (CartID, ProductID, Quantity) VALUES (v_cart_id, p_product_id, p_qty);
+  END IF;
+  SELECT COALESCE(SUM(Quantity), 0) AS CartCount FROM CartItem WHERE CartID = v_cart_id;
+END $$
+
+-- C4. Change the quantity of a cart line; quantity 0 removes the line.
+DROP PROCEDURE IF EXISTS sp_cart_update $$
+CREATE PROCEDURE sp_cart_update(IN p_customer_id INT, IN p_product_id INT, IN p_qty INT)
+BEGIN
+  DECLARE v_cart_id INT;
+  DECLARE v_stock INT;
+  SELECT CartID INTO v_cart_id FROM Cart WHERE CustomerID = p_customer_id;
+  IF v_cart_id IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Your cart is empty.';
+  END IF;
+  IF p_qty IS NULL OR p_qty <= 0 THEN
+    DELETE FROM CartItem WHERE CartID = v_cart_id AND ProductID = p_product_id;
+  ELSE
+    SELECT Quantity INTO v_stock FROM Inventory WHERE ProductID = p_product_id;
+    IF p_qty > v_stock THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The requested quantity exceeds the available stock.';
+    END IF;
+    UPDATE CartItem SET Quantity = p_qty WHERE CartID = v_cart_id AND ProductID = p_product_id;
+  END IF;
+  SELECT COALESCE(SUM(Quantity), 0) AS CartCount FROM CartItem WHERE CartID = v_cart_id;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================

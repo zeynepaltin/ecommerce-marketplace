@@ -34,3 +34,5 @@ class CatalogRepository(Repository):
 class CustomerRepository(Repository):
     def cart(self, cid):                            return self.db.call("sp_get_cart", cid)
     def cart_count(self, cid):                      return int(self.db.one("sp_get_cart_count", cid)["CartCount"])
+    def cart_add(self, cid, pid, qty):              return int(self.db.one("sp_cart_add", cid, pid, qty)["CartCount"])
+    def cart_update(self, cid, pid, qty):           return int(self.db.one("sp_cart_update", cid, pid, qty)["CartCount"])

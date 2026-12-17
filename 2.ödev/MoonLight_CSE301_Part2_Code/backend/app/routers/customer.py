@@ -1,0 +1,55 @@
+"""CSE 301 Database Management - Fall 2026 - Project Part 2
+Multi-Vendor E-Commerce Marketplace - Group: Moon Light
+
+Group members (Name Surname - Student Number):
+  Mehmet Çolaker - 220610028, Emre Sefa Kazan - 230610019,
+  Ahmet Yasin Akyüz - 230610015, Hüseyin Gürses - 230610029,
+  Zeynep Sümeyra Altın - 230610005, Ulaş Budak - 25060902060
+
+Customer pages: cart, checkout, orders, addresses and reviews.
+"""
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+
+from ..database import Database, DatabaseError, get_db
+from ..repositories import CustomerRepository
+from ..session import SessionManager, require_role
+from ..web import redirect, render
+
+router = APIRouter()
+customer_only = require_role("CUSTOMER")
+METHODS = {"CREDIT_CARD": "Credit card", "DEBIT_CARD": "Debit card", "BANK_TRANSFER": "Bank transfer", "DIGITAL_WALLET": "Digital wallet"}
+
+
+def safe_next(url: str, default: str) -> str:
+    return url if url.startswith("/") and not url.startswith("//") else default
+
+
+@router.get("/cart")
+def cart(request: Request, user=Depends(customer_only), db: Database = Depends(get_db)):
+    items = CustomerRepository(db).cart(user["customer_id"])
+    request.session["cart_count"] = sum(i["Quantity"] for i in items)
+    return render(request, "cart.html", items=items, total=sum(i["LineTotal"] for i in items))
+
+
+@router.post("/cart/add")
+def cart_add(request: Request, product_id: int = Form(...), quantity: int = Form(1), next: str = Form("/cart"),
+             user=Depends(customer_only), db: Database = Depends(get_db)):
+    try:
+        request.session["cart_count"] = CustomerRepository(db).cart_add(user["customer_id"], product_id, quantity)
+        SessionManager.flash(request, "The product has been added to your cart.")
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+    return redirect(safe_next(next, "/cart"))
+
+
+@router.post("/cart/update")
+def cart_update(request: Request, product_id: int = Form(...), quantity: int = Form(...),
+                user=Depends(customer_only), db: Database = Depends(get_db)):
+    try:
+        request.session["cart_count"] = CustomerRepository(db).cart_update(user["customer_id"], product_id, quantity)
+        SessionManager.flash(request, "Your cart has been updated." if quantity > 0 else "The product has been removed from your cart.")
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+    return redirect("/cart")
+
+
