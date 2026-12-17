@@ -19,7 +19,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .config import settings
 from .database import DatabaseError
-from .routers import public
+from .routers import auth, public
 from .session import ActivityMiddleware, AuthRequired, SessionManager
 from .web import redirect, render
 
@@ -29,7 +29,7 @@ app.add_middleware(SessionMiddleware, secret_key=settings.session_secret,
                    session_cookie="moonlight_session", same_site="lax")
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 
-for module in (public,):
+for module in (public, auth):
     app.include_router(module.router)
 
 
