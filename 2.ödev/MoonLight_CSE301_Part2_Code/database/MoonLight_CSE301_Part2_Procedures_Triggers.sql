@@ -26,6 +26,73 @@ SET NAMES utf8mb4;
 DELIMITER $$
 
 -- =====================================================================
+-- B. CATALOGUE
+-- =====================================================================
+
+-- B1. Categories with the number of products on sale.
+DROP PROCEDURE IF EXISTS sp_list_categories $$
+CREATE PROCEDURE sp_list_categories()
+BEGIN
+  SELECT c.CategoryID, c.CategoryName, c.Description, COUNT(p.ProductID) AS ProductCount
+  FROM Category c
+  LEFT JOIN Product p ON p.CategoryID = c.CategoryID AND p.Status = 'ACTIVE'
+  GROUP BY c.CategoryID, c.CategoryName, c.Description
+  ORDER BY c.CategoryName;
+END $$
+
+-- B2. Product browsing with filter, search, sorting and pagination.
+--     Joins 4 tables (Product, Category, Seller, Inventory) + rating aggregate.
+--     Only the columns shown on a product card and only one page of rows are returned.
+DROP PROCEDURE IF EXISTS sp_browse_products $$
+CREATE PROCEDURE sp_browse_products(IN p_category_id INT, IN p_search VARCHAR(100), IN p_sort VARCHAR(20),
+                                    IN p_limit INT, IN p_offset INT)
+BEGIN
+  SELECT p.ProductID, p.ProductName, p.Price, p.Status, c.CategoryName, s.StoreName,
+         i.Quantity AS Stock, r.AvgRating, COALESCE(r.ReviewCount, 0) AS ReviewCount
+  FROM Product p
+  JOIN Category  c ON c.CategoryID = p.CategoryID
+  JOIN Seller    s ON s.SellerID   = p.SellerID
+  JOIN Inventory i ON i.ProductID  = p.ProductID
+  LEFT JOIN (SELECT ProductID, ROUND(AVG(Rating), 1) AS AvgRating, COUNT(*) AS ReviewCount
+             FROM Review GROUP BY ProductID) r ON r.ProductID = p.ProductID
+  WHERE p.Status IN ('ACTIVE', 'OUT_OF_STOCK') AND s.Status = 'ACTIVE'
+    AND (p_category_id IS NULL OR p.CategoryID = p_category_id)
+    AND (p_search IS NULL OR p_search = '' OR p.ProductName LIKE CONCAT('%', p_search, '%'))
+  ORDER BY CASE WHEN p_sort = 'price_asc'  THEN p.Price END ASC,
+           CASE WHEN p_sort = 'price_desc' THEN p.Price END DESC,
+           CASE WHEN p_sort = 'rating'     THEN r.AvgRating END DESC,
+           p.ProductID DESC
+  LIMIT p_limit OFFSET p_offset;
+END $$
+
+-- B3. Number of products matching the same filter (for pagination).
+DROP PROCEDURE IF EXISTS sp_count_products $$
+CREATE PROCEDURE sp_count_products(IN p_category_id INT, IN p_search VARCHAR(100))
+BEGIN
+  SELECT COUNT(*) AS Total
+  FROM Product p
+  JOIN Seller s ON s.SellerID = p.SellerID
+  WHERE p.Status IN ('ACTIVE', 'OUT_OF_STOCK') AND s.Status = 'ACTIVE'
+    AND (p_category_id IS NULL OR p.CategoryID = p_category_id)
+    AND (p_search IS NULL OR p_search = '' OR p.ProductName LIKE CONCAT('%', p_search, '%'));
+END $$
+
+-- B4. Product detail page. Joins 4 tables (Product, Category, Seller, Inventory).
+DROP PROCEDURE IF EXISTS sp_get_product_detail $$
+CREATE PROCEDURE sp_get_product_detail(IN p_product_id INT)
+BEGIN
+  SELECT p.ProductID, p.ProductName, p.Price, p.Status, p.CategoryID, c.CategoryName, c.Description AS CategoryDescription,
+         s.SellerID, s.StoreName, s.Status AS SellerStatus, i.Quantity AS Stock,
+         (SELECT ROUND(AVG(Rating), 1) FROM Review WHERE ProductID = p.ProductID) AS AvgRating,
+         (SELECT COUNT(*) FROM Review WHERE ProductID = p.ProductID) AS ReviewCount
+  FROM Product p
+  JOIN Category  c ON c.CategoryID = p.CategoryID
+  JOIN Seller    s ON s.SellerID   = p.SellerID
+  JOIN Inventory i ON i.ProductID  = p.ProductID
+  WHERE p.ProductID = p_product_id;
+END $$
+
+-- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
 
