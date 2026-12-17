@@ -23,3 +23,8 @@ class CatalogRepository(Repository):
     def count(self, category, search):              return self.db.one("sp_count_products", category, search)["Total"]
     def product(self, product_id):                  return self.db.one("sp_get_product_detail", product_id)
     def reviews(self, product_id):                  return self.db.call("sp_get_product_reviews", product_id)
+
+
+class CustomerRepository(Repository):
+    def cart(self, cid):                            return self.db.call("sp_get_cart", cid)
+    def cart_count(self, cid):                      return int(self.db.one("sp_get_cart_count", cid)["CartCount"])
