@@ -92,3 +92,56 @@ CREATE TABLE `Inventory` (
   CONSTRAINT `fk_inventory_productid` FOREIGN KEY (`ProductID`) REFERENCES `Product` (`ProductID`),
   CONSTRAINT chk_inventory_quantity CHECK (Quantity >= 0)
 ) ENGINE=InnoDB;
+
+CREATE TABLE `Address` (
+  `AddressID` INT NOT NULL AUTO_INCREMENT,
+  `CustomerID` INT NOT NULL,
+  `City` VARCHAR(100) NOT NULL,
+  `District` VARCHAR(100) NOT NULL,
+  `AddressLine` VARCHAR(255) NOT NULL,
+  PRIMARY KEY (`AddressID`),
+  CONSTRAINT `fk_address_customerid` FOREIGN KEY (`CustomerID`) REFERENCES `Customer` (`CustomerID`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `Cart` (
+  `CartID` INT NOT NULL AUTO_INCREMENT,
+  `CustomerID` INT NOT NULL,
+  `CreatedAt` DATETIME NOT NULL,
+  PRIMARY KEY (`CartID`),
+  UNIQUE (`CustomerID`),
+  CONSTRAINT `fk_cart_customerid` FOREIGN KEY (`CustomerID`) REFERENCES `Customer` (`CustomerID`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `CartItem` (
+  `CartID` INT NOT NULL,
+  `ProductID` INT NOT NULL,
+  `Quantity` INT NOT NULL,
+  PRIMARY KEY (`CartID`, `ProductID`),
+  CONSTRAINT `fk_cartitem_cartid` FOREIGN KEY (`CartID`) REFERENCES `Cart` (`CartID`),
+  CONSTRAINT `fk_cartitem_productid` FOREIGN KEY (`ProductID`) REFERENCES `Product` (`ProductID`),
+  CONSTRAINT chk_cartitem_quantity CHECK (Quantity > 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE `Orders` (
+  `OrderID` INT NOT NULL AUTO_INCREMENT,
+  `CustomerID` INT NOT NULL,
+  `AddressID` INT NOT NULL,
+  `OrderDate` DATETIME NOT NULL,
+  `TotalAmount` DECIMAL(12,2) NOT NULL,
+  `Status` VARCHAR(20) NOT NULL,
+  PRIMARY KEY (`OrderID`),
+  CONSTRAINT `fk_orders_customerid` FOREIGN KEY (`CustomerID`) REFERENCES `Customer` (`CustomerID`),
+  CONSTRAINT `fk_orders_addressid` FOREIGN KEY (`AddressID`) REFERENCES `Address` (`AddressID`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `OrderItem` (
+  `OrderItemID` INT NOT NULL AUTO_INCREMENT,
+  `OrderID` INT NOT NULL,
+  `ProductID` INT NOT NULL,
+  `Quantity` INT NOT NULL,
+  `UnitPrice` DECIMAL(10,2) NOT NULL,
+  PRIMARY KEY (`OrderItemID`),
+  CONSTRAINT `fk_orderitem_orderid` FOREIGN KEY (`OrderID`) REFERENCES `Orders` (`OrderID`),
+  CONSTRAINT `fk_orderitem_productid` FOREIGN KEY (`ProductID`) REFERENCES `Product` (`ProductID`),
+  CONSTRAINT chk_orderitem_quantity CHECK (Quantity > 0)
+) ENGINE=InnoDB;
