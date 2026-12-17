@@ -18,6 +18,8 @@ class Repository:
 
 class AccountRepository(Repository):
     def by_email(self, email):                      return self.db.one("sp_get_user_by_email", email)
+    def register_customer(self, email, h, name, phone): return self.db.one("sp_register_customer", email, h, name, phone)
+    def register_seller(self, email, h, store):     return self.db.one("sp_register_seller", email, h, store)
 
 
 class CatalogRepository(Repository):

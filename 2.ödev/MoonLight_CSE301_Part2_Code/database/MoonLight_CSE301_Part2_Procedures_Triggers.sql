@@ -42,6 +42,41 @@ BEGIN
   WHERE u.Email = p_email;
 END $$
 
+-- A2. Customer registration (Users + Customer in one transaction).
+DROP PROCEDURE IF EXISTS sp_register_customer $$
+CREATE PROCEDURE sp_register_customer(IN p_email VARCHAR(100), IN p_hash VARCHAR(255),
+                                      IN p_full_name VARCHAR(100), IN p_phone VARCHAR(20))
+BEGIN
+  DECLARE v_user_id INT;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+  IF EXISTS (SELECT 1 FROM Users WHERE Email = p_email) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This e-mail address is already registered.';
+  END IF;
+  START TRANSACTION;
+    INSERT INTO Users (Email, PasswordHash, Role, Status) VALUES (p_email, p_hash, 'CUSTOMER', 'ACTIVE');
+    SET v_user_id = LAST_INSERT_ID();
+    INSERT INTO Customer (UserID, FullName, Phone) VALUES (v_user_id, p_full_name, NULLIF(p_phone, ''));
+  COMMIT;
+  SELECT v_user_id AS UserID, LAST_INSERT_ID() AS CustomerID;
+END $$
+
+-- A3. Seller registration (store starts as PENDING until an admin approves it).
+DROP PROCEDURE IF EXISTS sp_register_seller $$
+CREATE PROCEDURE sp_register_seller(IN p_email VARCHAR(100), IN p_hash VARCHAR(255), IN p_store_name VARCHAR(100))
+BEGIN
+  DECLARE v_user_id INT;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+  IF EXISTS (SELECT 1 FROM Users WHERE Email = p_email) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This e-mail address is already registered.';
+  END IF;
+  START TRANSACTION;
+    INSERT INTO Users (Email, PasswordHash, Role, Status) VALUES (p_email, p_hash, 'SELLER', 'ACTIVE');
+    SET v_user_id = LAST_INSERT_ID();
+    INSERT INTO Seller (UserID, StoreName, Status) VALUES (v_user_id, p_store_name, 'PENDING');
+  COMMIT;
+  SELECT v_user_id AS UserID, LAST_INSERT_ID() AS SellerID;
+END $$
+
 -- =====================================================================
 -- B. CATALOGUE
 -- =====================================================================
