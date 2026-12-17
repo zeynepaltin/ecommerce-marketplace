@@ -1,0 +1,42 @@
+"""CSE 301 Database Management - Fall 2026 - Project Part 2
+Multi-Vendor E-Commerce Marketplace - Group: Moon Light
+
+Group members (Name Surname - Student Number):
+  Mehmet Çolaker - 220610028, Emre Sefa Kazan - 230610019,
+  Ahmet Yasin Akyüz - 230610015, Hüseyin Gürses - 230610029,
+  Zeynep Sümeyra Altın - 230610005, Ulaş Budak - 25060902060
+
+Administrator pages: dashboard, users and stores, categories, orders, products.
+"""
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+
+from ..database import Database, DatabaseError, get_db
+from ..repositories import AdminRepository, CatalogRepository, OrderRepository
+from ..session import SessionManager, require_role, tracker
+from ..web import Pager, redirect, render
+
+router = APIRouter(prefix="/admin")
+admin_only = require_role("ADMIN")
+PAGE = 20
+
+
+def run(request: Request, action, success: str):
+    try:
+        action()
+        SessionManager.flash(request, success)
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+
+
+def back(request: Request, default: str) -> str:
+    ref = request.headers.get("referer", "")
+    return ref if ref.startswith(str(request.base_url)) else default
+
+
+@router.get("")
+def dashboard(request: Request, user=Depends(admin_only), db: Database = Depends(get_db)):
+    repo = AdminRepository(db)
+    return render(request, "admin/dashboard.html", stats=repo.dashboard(), by_status=repo.orders_by_status(),
+                  top=repo.top_sellers(5), online=tracker.online())
+
+
