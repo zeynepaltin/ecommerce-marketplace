@@ -65,3 +65,39 @@ def set_seller_status(request: Request, seller_id: int, status: str = Form(...),
     return redirect(back(request, "/admin/users?role=SELLER"))
 
 
+@router.get("/categories")
+def categories(request: Request, user=Depends(admin_only), db: Database = Depends(get_db)):
+    return render(request, "admin/categories.html", categories=CatalogRepository(db).categories())
+
+
+@router.post("/categories")
+def add_category(request: Request, name: str = Form(...), description: str = Form(""), user=Depends(admin_only),
+                 db: Database = Depends(get_db)):
+    run(request, lambda: AdminRepository(db).add_category(name, description), f"Category '{name}' has been added.")
+    return redirect("/admin/categories")
+
+
+@router.post("/categories/{category_id}")
+def update_category(request: Request, category_id: int, name: str = Form(...), description: str = Form(""),
+                    user=Depends(admin_only), db: Database = Depends(get_db)):
+    run(request, lambda: AdminRepository(db).update_category(category_id, name, description), "The category has been updated.")
+    return redirect("/admin/categories")
+
+
+@router.get("/orders")
+def orders(request: Request, status: str = "", page: int = 1, user=Depends(admin_only), db: Database = Depends(get_db)):
+    repo = AdminRepository(db)
+    pager = Pager(page, repo.count_orders(status), PAGE)
+    return render(request, "admin/orders.html", orders=repo.orders(status, PAGE, pager.offset), pager=pager, status=status)
+
+
+@router.get("/orders/{order_id}")
+def order_detail(request: Request, order_id: int, user=Depends(admin_only), db: Database = Depends(get_db)):
+    repo = OrderRepository(db)
+    header = repo.header(order_id, None)
+    if not header:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return render(request, "order_detail.html", order=header, items=repo.items(order_id),
+                  payments=repo.payments(order_id), shipments=repo.shipments(order_id), admin_view=True)
+
+
