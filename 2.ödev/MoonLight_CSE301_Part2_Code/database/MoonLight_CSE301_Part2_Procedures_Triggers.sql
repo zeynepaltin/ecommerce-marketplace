@@ -386,6 +386,30 @@ BEGIN
   SELECT p_order_id AS OrderID;
 END $$
 
+-- D8. Delivered products that the customer has not reviewed yet.
+--     Joins 4 tables (Orders, OrderItem, Product, Seller).
+DROP PROCEDURE IF EXISTS sp_get_reviewable_items $$
+CREATE PROCEDURE sp_get_reviewable_items(IN p_customer_id INT)
+BEGIN
+  SELECT p.ProductID, p.ProductName, s.StoreName, MAX(o.OrderDate) AS LastPurchase
+  FROM Orders o
+  JOIN OrderItem oi ON oi.OrderID  = o.OrderID
+  JOIN Product   p  ON p.ProductID = oi.ProductID
+  JOIN Seller    s  ON s.SellerID  = p.SellerID
+  WHERE o.CustomerID = p_customer_id AND o.Status = 'DELIVERED'
+    AND NOT EXISTS (SELECT 1 FROM Review r WHERE r.CustomerID = p_customer_id AND r.ProductID = p.ProductID)
+  GROUP BY p.ProductID, p.ProductName, s.StoreName
+  ORDER BY LastPurchase DESC;
+END $$
+
+-- D9. New review (purchase check in trg_review_before_insert, rating check by CHECK constraint).
+DROP PROCEDURE IF EXISTS sp_add_review $$
+CREATE PROCEDURE sp_add_review(IN p_customer_id INT, IN p_product_id INT, IN p_rating INT, IN p_comment TEXT)
+BEGIN
+  INSERT INTO Review (CustomerID, ProductID, Rating, Comment) VALUES (p_customer_id, p_product_id, p_rating, NULLIF(TRIM(p_comment), ''));
+  SELECT LAST_INSERT_ID() AS ReviewID;
+END $$
+
 -- =====================================================================
 -- E. SELLER OPERATIONS
 -- =====================================================================
@@ -693,6 +717,16 @@ BEGIN
                    ELSE 'PROCESSING'
                  END
     WHERE OrderID = NEW.OrderID AND Status <> 'CANCELLED';
+  END IF;
+END $$
+
+-- T10. Reviews are accepted only for products the customer received in a delivered order (BR12).
+DROP TRIGGER IF EXISTS trg_review_before_insert $$
+CREATE TRIGGER trg_review_before_insert BEFORE INSERT ON Review FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Orders o JOIN OrderItem oi ON oi.OrderID = o.OrderID
+                 WHERE o.CustomerID = NEW.CustomerID AND oi.ProductID = NEW.ProductID AND o.Status = 'DELIVERED') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You can only review products that have been delivered to you.';
   END IF;
 END $$
 

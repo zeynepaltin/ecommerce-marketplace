@@ -41,6 +41,8 @@ class CustomerRepository(Repository):
     def place_order(self, cid, address_id, method): return self.db.one("sp_place_order", cid, address_id, method)
     def orders(self, cid):                          return self.db.call("sp_get_customer_orders", cid)
     def cancel_order(self, cid, oid):               return self.db.one("sp_cancel_order", cid, oid)
+    def reviewable(self, cid):                      return self.db.call("sp_get_reviewable_items", cid)
+    def add_review(self, cid, pid, rating, comment): return self.db.one("sp_add_review", cid, pid, rating, comment)
 
 
 class OrderRepository(Repository):

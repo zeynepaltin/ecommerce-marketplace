@@ -119,3 +119,17 @@ def add_address(request: Request, city: str = Form(...), district: str = Form(..
     return redirect(safe_next(next, "/addresses"))
 
 
+@router.get("/reviews")
+def reviews(request: Request, user=Depends(customer_only), db: Database = Depends(get_db)):
+    return render(request, "reviews.html", items=CustomerRepository(db).reviewable(user["customer_id"]))
+
+
+@router.post("/reviews")
+def add_review(request: Request, product_id: int = Form(...), rating: int = Form(...), comment: str = Form(""),
+               user=Depends(customer_only), db: Database = Depends(get_db)):
+    try:
+        CustomerRepository(db).add_review(user["customer_id"], product_id, rating, comment)
+        SessionManager.flash(request, "Thank you for your review!")
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+    return redirect("/reviews")
