@@ -63,3 +63,32 @@ CREATE TABLE `Seller` (
   UNIQUE (`UserID`),
   CONSTRAINT `fk_seller_userid` FOREIGN KEY (`UserID`) REFERENCES `Users` (`UserID`)
 ) ENGINE=InnoDB;
+
+CREATE TABLE `Category` (
+  `CategoryID` INT NOT NULL AUTO_INCREMENT,
+  `CategoryName` VARCHAR(100) NOT NULL,
+  `Description` TEXT,
+  PRIMARY KEY (`CategoryID`)
+) ENGINE=InnoDB;
+
+CREATE TABLE `Product` (
+  `ProductID` INT NOT NULL AUTO_INCREMENT,
+  `SellerID` INT NOT NULL,
+  `CategoryID` INT NOT NULL,
+  `ProductName` VARCHAR(150) NOT NULL,
+  `Price` DECIMAL(10,2) NOT NULL,
+  `Status` VARCHAR(20) NOT NULL,
+  PRIMARY KEY (`ProductID`),
+  CONSTRAINT `fk_product_sellerid` FOREIGN KEY (`SellerID`) REFERENCES `Seller` (`SellerID`),
+  CONSTRAINT `fk_product_categoryid` FOREIGN KEY (`CategoryID`) REFERENCES `Category` (`CategoryID`),
+  CONSTRAINT chk_product_price CHECK (Price > 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE `Inventory` (
+  `ProductID` INT NOT NULL,
+  `Quantity` INT NOT NULL,
+  `LastUpdated` DATETIME,
+  PRIMARY KEY (`ProductID`),
+  CONSTRAINT `fk_inventory_productid` FOREIGN KEY (`ProductID`) REFERENCES `Product` (`ProductID`),
+  CONSTRAINT chk_inventory_quantity CHECK (Quantity >= 0)
+) ENGINE=InnoDB;
