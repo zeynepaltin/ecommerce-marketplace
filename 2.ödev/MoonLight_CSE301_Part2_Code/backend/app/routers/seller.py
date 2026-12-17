@@ -88,3 +88,14 @@ def create_shipment(request: Request, order_id: int, user=Depends(seller_only), 
     return redirect("/seller/shipments")
 
 
+@router.get("/shipments")
+def shipments(request: Request, user=Depends(seller_only), db: Database = Depends(get_db)):
+    return render(request, "seller/shipments.html", shipments=SellerRepository(db).shipments(user["seller_id"]))
+
+
+@router.post("/shipments/{shipment_id}")
+def update_shipment(request: Request, shipment_id: int, status: str = Form(...), tracking: str = Form(""),
+                    user=Depends(seller_only), db: Database = Depends(get_db)):
+    run(request, lambda: SellerRepository(db).update_shipment(user["seller_id"], shipment_id, status, tracking),
+        f"Shipment #{shipment_id} is now {status.lower()}.")
+    return redirect("/seller/shipments")

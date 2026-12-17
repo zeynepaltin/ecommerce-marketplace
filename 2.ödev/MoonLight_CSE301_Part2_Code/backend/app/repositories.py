@@ -61,3 +61,6 @@ class SellerRepository(Repository):
     def update_stock(self, sid, pid, qty):          return self.db.one("sp_seller_update_stock", sid, pid, qty)
     def pending_items(self, sid):                   return self.db.call("sp_seller_pending_items", sid)
     def create_shipment(self, sid, oid):            return self.db.one("sp_seller_create_shipment", sid, oid)
+    def shipments(self, sid):                       return self.db.call("sp_seller_shipments", sid)
+    def update_shipment(self, sid, shid, status, tracking):
+        return self.db.one("sp_seller_update_shipment", sid, shid, status, tracking)

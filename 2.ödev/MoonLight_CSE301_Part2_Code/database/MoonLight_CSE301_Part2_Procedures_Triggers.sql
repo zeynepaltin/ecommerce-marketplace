@@ -540,6 +540,44 @@ BEGIN
   SELECT v_shipment_id AS ShipmentID;
 END $$
 
+-- E9. Shipments of a seller. Joins 5 tables (Shipment, Orders, Customer, Address, ShipmentItem).
+DROP PROCEDURE IF EXISTS sp_seller_shipments $$
+CREATE PROCEDURE sp_seller_shipments(IN p_seller_id INT)
+BEGIN
+  SELECT sh.ShipmentID, sh.OrderID, o.OrderDate, cu.FullName, a.City, a.District, sh.TrackingNumber, sh.Status,
+         COUNT(si.ShipmentItemID) AS ItemCount
+  FROM Shipment sh
+  JOIN Orders   o  ON o.OrderID     = sh.OrderID
+  JOIN Customer cu ON cu.CustomerID = o.CustomerID
+  JOIN Address  a  ON a.AddressID   = o.AddressID
+  LEFT JOIN ShipmentItem si ON si.ShipmentID = sh.ShipmentID
+  WHERE sh.SellerID = p_seller_id
+  GROUP BY sh.ShipmentID, sh.OrderID, o.OrderDate, cu.FullName, a.City, a.District, sh.TrackingNumber, sh.Status
+  ORDER BY FIELD(sh.Status, 'PREPARING', 'SHIPPED', 'DELIVERED'), sh.ShipmentID DESC;
+END $$
+
+-- E10. Advance a shipment: PREPARING -> SHIPPED (tracking number required) -> DELIVERED.
+--      The order status is recalculated by trg_shipment_after_update.
+DROP PROCEDURE IF EXISTS sp_seller_update_shipment $$
+CREATE PROCEDURE sp_seller_update_shipment(IN p_seller_id INT, IN p_shipment_id INT, IN p_status VARCHAR(20), IN p_tracking VARCHAR(100))
+BEGIN
+  DECLARE v_current VARCHAR(20);
+  SELECT Status INTO v_current FROM Shipment WHERE ShipmentID = p_shipment_id AND SellerID = p_seller_id;
+  IF v_current IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Shipment not found.';
+  END IF;
+  IF NOT ((v_current = 'PREPARING' AND p_status = 'SHIPPED') OR (v_current = 'SHIPPED' AND p_status = 'DELIVERED')) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid shipment status change.';
+  END IF;
+  IF p_status = 'SHIPPED' AND (p_tracking IS NULL OR TRIM(p_tracking) = '') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A tracking number is required to mark a shipment as shipped.';
+  END IF;
+  UPDATE Shipment
+  SET Status = p_status, TrackingNumber = COALESCE(NULLIF(TRIM(p_tracking), ''), TrackingNumber)
+  WHERE ShipmentID = p_shipment_id;
+  SELECT p_shipment_id AS ShipmentID;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
@@ -633,6 +671,28 @@ BEGIN
                  JOIN Product p ON p.ProductID = oi.ProductID
                  WHERE sh.ShipmentID = NEW.ShipmentID AND oi.OrderID = sh.OrderID AND p.SellerID = sh.SellerID) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'An order item can only be shipped by its own seller within its own order.';
+  END IF;
+END $$
+
+-- T9. Recalculate the order status whenever a shipment changes status.
+DROP TRIGGER IF EXISTS trg_shipment_after_update $$
+CREATE TRIGGER trg_shipment_after_update AFTER UPDATE ON Shipment FOR EACH ROW
+BEGIN
+  DECLARE v_items INT;
+  DECLARE v_assigned INT;
+  DECLARE v_preparing INT;
+  DECLARE v_shipped INT;
+  IF NEW.Status <> OLD.Status THEN
+    SELECT COUNT(*) INTO v_items FROM OrderItem WHERE OrderID = NEW.OrderID;
+    SELECT COUNT(*) INTO v_assigned FROM ShipmentItem si JOIN Shipment sh ON sh.ShipmentID = si.ShipmentID WHERE sh.OrderID = NEW.OrderID;
+    SELECT SUM(Status = 'PREPARING'), SUM(Status = 'SHIPPED') INTO v_preparing, v_shipped FROM Shipment WHERE OrderID = NEW.OrderID;
+    UPDATE Orders
+    SET Status = CASE
+                   WHEN v_assigned = v_items AND v_preparing = 0 AND v_shipped = 0 THEN 'DELIVERED'
+                   WHEN v_assigned = v_items AND v_preparing = 0 THEN 'SHIPPED'
+                   ELSE 'PROCESSING'
+                 END
+    WHERE OrderID = NEW.OrderID AND Status <> 'CANCELLED';
   END IF;
 END $$
 
