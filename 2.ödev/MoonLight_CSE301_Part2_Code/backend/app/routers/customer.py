@@ -11,7 +11,7 @@ Customer pages: cart, checkout, orders, addresses and reviews.
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
 from ..database import Database, DatabaseError, get_db
-from ..repositories import CustomerRepository
+from ..repositories import CustomerRepository, OrderRepository
 from ..session import SessionManager, require_role
 from ..web import redirect, render
 
@@ -51,6 +51,21 @@ def cart_update(request: Request, product_id: int = Form(...), quantity: int = F
     except DatabaseError as e:
         SessionManager.flash(request, e.message, "danger")
     return redirect("/cart")
+
+
+@router.get("/orders")
+def orders(request: Request, user=Depends(customer_only), db: Database = Depends(get_db)):
+    return render(request, "orders.html", orders=CustomerRepository(db).orders(user["customer_id"]))
+
+
+@router.get("/orders/{order_id}")
+def order_detail(request: Request, order_id: int, user=Depends(customer_only), db: Database = Depends(get_db)):
+    repo = OrderRepository(db)
+    header = repo.header(order_id, user["customer_id"])
+    if not header:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return render(request, "order_detail.html", order=header, items=repo.items(order_id),
+                  payments=repo.payments(order_id), shipments=repo.shipments(order_id), admin_view=False)
 
 
 @router.get("/addresses")
