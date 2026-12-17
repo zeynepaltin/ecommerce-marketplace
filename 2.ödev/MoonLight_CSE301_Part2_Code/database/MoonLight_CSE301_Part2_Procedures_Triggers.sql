@@ -104,6 +104,34 @@ BEGIN
 END $$
 
 -- =====================================================================
+-- C. CART AND ADDRESSES (CUSTOMER)
+-- =====================================================================
+
+-- C1. Cart content. Joins 5 tables (Cart, CartItem, Product, Seller, Inventory).
+DROP PROCEDURE IF EXISTS sp_get_cart $$
+CREATE PROCEDURE sp_get_cart(IN p_customer_id INT)
+BEGIN
+  SELECT ci.ProductID, p.ProductName, p.Price, ci.Quantity, p.Price * ci.Quantity AS LineTotal,
+         p.Status AS ProductStatus, s.StoreName, i.Quantity AS Stock
+  FROM Cart ca
+  JOIN CartItem  ci ON ci.CartID    = ca.CartID
+  JOIN Product   p  ON p.ProductID  = ci.ProductID
+  JOIN Seller    s  ON s.SellerID   = p.SellerID
+  JOIN Inventory i  ON i.ProductID  = p.ProductID
+  WHERE ca.CustomerID = p_customer_id
+  ORDER BY s.StoreName, p.ProductName;
+END $$
+
+-- C2. Total number of units in the cart (kept in a session variable).
+DROP PROCEDURE IF EXISTS sp_get_cart_count $$
+CREATE PROCEDURE sp_get_cart_count(IN p_customer_id INT)
+BEGIN
+  SELECT COALESCE(SUM(ci.Quantity), 0) AS CartCount
+  FROM Cart ca JOIN CartItem ci ON ci.CartID = ca.CartID
+  WHERE ca.CustomerID = p_customer_id;
+END $$
+
+-- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
 
