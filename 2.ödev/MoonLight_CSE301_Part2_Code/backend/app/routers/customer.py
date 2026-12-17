@@ -93,6 +93,16 @@ def order_detail(request: Request, order_id: int, user=Depends(customer_only), d
                   payments=repo.payments(order_id), shipments=repo.shipments(order_id), admin_view=False)
 
 
+@router.post("/orders/{order_id}/cancel")
+def cancel_order(request: Request, order_id: int, user=Depends(customer_only), db: Database = Depends(get_db)):
+    try:
+        CustomerRepository(db).cancel_order(user["customer_id"], order_id)
+        SessionManager.flash(request, f"Order #{order_id} has been cancelled and the payment refunded.")
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+    return redirect(f"/orders/{order_id}")
+
+
 @router.get("/addresses")
 def addresses(request: Request, user=Depends(customer_only), db: Database = Depends(get_db)):
     return render(request, "addresses.html", addresses=CustomerRepository(db).addresses(user["customer_id"]))
