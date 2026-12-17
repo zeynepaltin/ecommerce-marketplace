@@ -92,6 +92,17 @@ BEGIN
   WHERE p.ProductID = p_product_id;
 END $$
 
+-- B5. Reviews of a product with the reviewer's name.
+DROP PROCEDURE IF EXISTS sp_get_product_reviews $$
+CREATE PROCEDURE sp_get_product_reviews(IN p_product_id INT)
+BEGIN
+  SELECT r.ReviewID, r.Rating, r.Comment, cu.FullName
+  FROM Review r
+  JOIN Customer cu ON cu.CustomerID = r.CustomerID
+  WHERE r.ProductID = p_product_id
+  ORDER BY r.ReviewID DESC;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
