@@ -394,6 +394,45 @@ BEGIN
   END IF;
 END $$
 
+-- T3. An order must be delivered to an address of the ordering customer (BR7).
+DROP TRIGGER IF EXISTS trg_orders_before_insert $$
+CREATE TRIGGER trg_orders_before_insert BEFORE INSERT ON Orders FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Address WHERE AddressID = NEW.AddressID AND CustomerID = NEW.CustomerID) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The delivery address does not belong to this customer.';
+  END IF;
+END $$
+
+-- T4. Stock validation and purchase-time price for every new order line (BR6, BR8).
+DROP TRIGGER IF EXISTS trg_orderitem_before_insert $$
+CREATE TRIGGER trg_orderitem_before_insert BEFORE INSERT ON OrderItem FOR EACH ROW
+BEGIN
+  DECLARE v_status VARCHAR(20);
+  DECLARE v_price DECIMAL(10,2);
+  DECLARE v_stock INT;
+  DECLARE v_name VARCHAR(150);
+  DECLARE v_msg VARCHAR(255);
+  SELECT p.Status, p.Price, i.Quantity, p.ProductName INTO v_status, v_price, v_stock, v_name
+  FROM Product p JOIN Inventory i ON i.ProductID = p.ProductID WHERE p.ProductID = NEW.ProductID;
+  IF v_status IS NULL OR v_status <> 'ACTIVE' THEN
+    SET v_msg = CONCAT('Product "', COALESCE(v_name, NEW.ProductID), '" is no longer available.');
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
+  END IF;
+  IF v_stock < NEW.Quantity THEN
+    SET v_msg = CONCAT('Insufficient stock for "', v_name, '": only ', v_stock, ' left.');
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
+  END IF;
+  SET NEW.UnitPrice = v_price;
+END $$
+
+-- T5. After a line is inserted: deduct stock once and add the line to the order total.
+DROP TRIGGER IF EXISTS trg_orderitem_after_insert $$
+CREATE TRIGGER trg_orderitem_after_insert AFTER INSERT ON OrderItem FOR EACH ROW
+BEGIN
+  UPDATE Inventory SET Quantity = Quantity - NEW.Quantity WHERE ProductID = NEW.ProductID;
+  UPDATE Orders SET TotalAmount = TotalAmount + NEW.Quantity * NEW.UnitPrice WHERE OrderID = NEW.OrderID;
+END $$
+
 -- T7. Every stock change refreshes LastUpdated and keeps Product.Status in line with the stock.
 DROP TRIGGER IF EXISTS trg_inventory_before_update $$
 CREATE TRIGGER trg_inventory_before_update BEFORE UPDATE ON Inventory FOR EACH ROW
