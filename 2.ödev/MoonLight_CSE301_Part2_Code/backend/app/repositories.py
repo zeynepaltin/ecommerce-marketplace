@@ -80,3 +80,6 @@ class AdminRepository(Repository):
     def update_category(self, cid, name, desc):     return self.db.one("sp_admin_update_category", cid, name, desc)
     def orders(self, status, limit, offset):        return self.db.call("sp_admin_list_orders", status, limit, offset)
     def count_orders(self, status):                 return self.db.one("sp_admin_count_orders", status)["Total"]
+    def products(self, q, limit, offset):           return self.db.call("sp_admin_list_products", q, limit, offset)
+    def count_products(self, q):                    return self.db.one("sp_admin_count_products", q)["Total"]
+    def set_product_status(self, pid, status):      return self.db.one("sp_admin_set_product_status", pid, status)

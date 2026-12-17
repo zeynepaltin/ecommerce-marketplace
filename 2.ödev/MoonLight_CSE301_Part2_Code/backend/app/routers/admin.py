@@ -101,3 +101,15 @@ def order_detail(request: Request, order_id: int, user=Depends(admin_only), db: 
                   payments=repo.payments(order_id), shipments=repo.shipments(order_id), admin_view=True)
 
 
+@router.get("/products")
+def products(request: Request, q: str = "", page: int = 1, user=Depends(admin_only), db: Database = Depends(get_db)):
+    repo = AdminRepository(db)
+    pager = Pager(page, repo.count_products(q.strip()), PAGE)
+    return render(request, "admin/products.html", products=repo.products(q.strip(), PAGE, pager.offset), pager=pager, q=q)
+
+
+@router.post("/products/{product_id}/status")
+def set_product_status(request: Request, product_id: int, status: str = Form(...), user=Depends(admin_only),
+                       db: Database = Depends(get_db)):
+    run(request, lambda: AdminRepository(db).set_product_status(product_id, status), f"Product #{product_id} has been updated.")
+    return redirect(back(request, "/admin/products"))
