@@ -14,3 +14,11 @@ from .database import Database
 class Repository:
     def __init__(self, db: Database):
         self.db = db
+
+
+class CatalogRepository(Repository):
+    def categories(self):                           return self.db.call("sp_list_categories")
+    def browse(self, category, search, sort, limit, offset):
+        return self.db.call("sp_browse_products", category, search, sort, limit, offset)
+    def count(self, category, search):              return self.db.one("sp_count_products", category, search)["Total"]
+    def product(self, product_id):                  return self.db.one("sp_get_product_detail", product_id)
