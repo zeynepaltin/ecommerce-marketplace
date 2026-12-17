@@ -276,6 +276,83 @@ BEGIN
   LIMIT p_limit;
 END $$
 
+-- E3. Products of a seller. Joins 3 tables (Product, Category, Inventory).
+DROP PROCEDURE IF EXISTS sp_seller_products $$
+CREATE PROCEDURE sp_seller_products(IN p_seller_id INT)
+BEGIN
+  SELECT p.ProductID, p.ProductName, p.CategoryID, c.CategoryName, p.Price, p.Status, i.Quantity AS Stock, i.LastUpdated
+  FROM Product p
+  JOIN Category  c ON c.CategoryID = p.CategoryID
+  JOIN Inventory i ON i.ProductID  = p.ProductID
+  WHERE p.SellerID = p_seller_id
+  ORDER BY p.ProductID DESC;
+END $$
+
+-- E4. New product together with its stock record.
+DROP PROCEDURE IF EXISTS sp_seller_add_product $$
+CREATE PROCEDURE sp_seller_add_product(IN p_seller_id INT, IN p_category_id INT, IN p_name VARCHAR(150),
+                                       IN p_price DECIMAL(10,2), IN p_qty INT)
+BEGIN
+  DECLARE v_product_id INT;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+  IF NOT EXISTS (SELECT 1 FROM Seller WHERE SellerID = p_seller_id AND Status = 'ACTIVE') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Your store must be approved by an administrator before you can list products.';
+  END IF;
+  IF p_qty IS NULL OR p_qty < 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Stock quantity cannot be negative.';
+  END IF;
+  IF p_price IS NULL OR p_price <= 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Price must be greater than zero.';
+  END IF;
+  START TRANSACTION;
+    INSERT INTO Product (SellerID, CategoryID, ProductName, Price, Status)
+    VALUES (p_seller_id, p_category_id, TRIM(p_name), p_price, IF(p_qty > 0, 'ACTIVE', 'OUT_OF_STOCK'));
+    SET v_product_id = LAST_INSERT_ID();
+    INSERT INTO Inventory (ProductID, Quantity, LastUpdated) VALUES (v_product_id, p_qty, NOW());
+  COMMIT;
+  SELECT v_product_id AS ProductID;
+END $$
+
+-- E5. Update name, price, category and listing status of an own product.
+DROP PROCEDURE IF EXISTS sp_seller_update_product $$
+CREATE PROCEDURE sp_seller_update_product(IN p_seller_id INT, IN p_product_id INT, IN p_name VARCHAR(150),
+                                          IN p_price DECIMAL(10,2), IN p_category_id INT, IN p_status VARCHAR(20))
+BEGIN
+  DECLARE v_stock INT;
+  IF NOT EXISTS (SELECT 1 FROM Product WHERE ProductID = p_product_id AND SellerID = p_seller_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Product not found in your store.';
+  END IF;
+  IF p_status NOT IN ('ACTIVE', 'INACTIVE') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Listing status must be ACTIVE or INACTIVE.';
+  END IF;
+  IF p_status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM Seller WHERE SellerID = p_seller_id AND Status = 'ACTIVE') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Products of a store that is not active cannot be listed.';
+  END IF;
+  IF p_price IS NULL OR p_price <= 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Price must be greater than zero.';
+  END IF;
+  SELECT Quantity INTO v_stock FROM Inventory WHERE ProductID = p_product_id;
+  UPDATE Product
+  SET ProductName = TRIM(p_name), Price = p_price, CategoryID = p_category_id,
+      Status = IF(p_status = 'ACTIVE' AND v_stock = 0, 'OUT_OF_STOCK', p_status)
+  WHERE ProductID = p_product_id;
+  SELECT p_product_id AS ProductID;
+END $$
+
+-- E6. Set the stock quantity (product status is synchronised by trg_inventory_before_update).
+DROP PROCEDURE IF EXISTS sp_seller_update_stock $$
+CREATE PROCEDURE sp_seller_update_stock(IN p_seller_id INT, IN p_product_id INT, IN p_qty INT)
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Product WHERE ProductID = p_product_id AND SellerID = p_seller_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Product not found in your store.';
+  END IF;
+  IF p_qty IS NULL OR p_qty < 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Stock quantity cannot be negative.';
+  END IF;
+  UPDATE Inventory SET Quantity = p_qty WHERE ProductID = p_product_id;
+  SELECT p_product_id AS ProductID;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================

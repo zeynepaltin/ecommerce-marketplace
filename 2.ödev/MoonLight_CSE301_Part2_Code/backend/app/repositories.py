@@ -41,3 +41,8 @@ class CustomerRepository(Repository):
 class SellerRepository(Repository):
     def dashboard(self, sid):                       return self.db.one("sp_seller_dashboard", sid)
     def top_products(self, sid, limit=5):           return self.db.call("sp_seller_top_products", sid, limit)
+    def products(self, sid):                        return self.db.call("sp_seller_products", sid)
+    def add_product(self, sid, cat, name, price, qty): return self.db.one("sp_seller_add_product", sid, cat, name, price, qty)
+    def update_product(self, sid, pid, name, price, cat, status):
+        return self.db.one("sp_seller_update_product", sid, pid, name, price, cat, status)
+    def update_stock(self, sid, pid, qty):          return self.db.one("sp_seller_update_stock", sid, pid, qty)
