@@ -759,6 +759,46 @@ BEGIN
   SELECT COUNT(*) AS Total FROM Orders WHERE p_status IS NULL OR p_status = '' OR Status = p_status;
 END $$
 
+-- F12. Product moderation list. Joins 4 tables (Product, Seller, Category, Inventory).
+DROP PROCEDURE IF EXISTS sp_admin_list_products $$
+CREATE PROCEDURE sp_admin_list_products(IN p_search VARCHAR(100), IN p_limit INT, IN p_offset INT)
+BEGIN
+  SELECT p.ProductID, p.ProductName, p.Price, p.Status, s.StoreName, s.Status AS SellerStatus, c.CategoryName, i.Quantity AS Stock
+  FROM Product p
+  JOIN Seller    s ON s.SellerID   = p.SellerID
+  JOIN Category  c ON c.CategoryID = p.CategoryID
+  JOIN Inventory i ON i.ProductID  = p.ProductID
+  WHERE p_search IS NULL OR p_search = '' OR p.ProductName LIKE CONCAT('%', p_search, '%') OR s.StoreName LIKE CONCAT('%', p_search, '%')
+  ORDER BY p.ProductID DESC
+  LIMIT p_limit OFFSET p_offset;
+END $$
+
+-- F13. Number of products matching the moderation search.
+DROP PROCEDURE IF EXISTS sp_admin_count_products $$
+CREATE PROCEDURE sp_admin_count_products(IN p_search VARCHAR(100))
+BEGIN
+  SELECT COUNT(*) AS Total
+  FROM Product p JOIN Seller s ON s.SellerID = p.SellerID
+  WHERE p_search IS NULL OR p_search = '' OR p.ProductName LIKE CONCAT('%', p_search, '%') OR s.StoreName LIKE CONCAT('%', p_search, '%');
+END $$
+
+-- F14. Withdraw or re-list a product (moderation).
+DROP PROCEDURE IF EXISTS sp_admin_set_product_status $$
+CREATE PROCEDURE sp_admin_set_product_status(IN p_product_id INT, IN p_status VARCHAR(20))
+BEGIN
+  DECLARE v_stock INT;
+  IF p_status NOT IN ('ACTIVE', 'INACTIVE') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Listing status must be ACTIVE or INACTIVE.';
+  END IF;
+  IF p_status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM Product p JOIN Seller s ON s.SellerID = p.SellerID
+                                         WHERE p.ProductID = p_product_id AND s.Status = 'ACTIVE') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Products of a store that is not active cannot be listed.';
+  END IF;
+  SELECT Quantity INTO v_stock FROM Inventory WHERE ProductID = p_product_id;
+  UPDATE Product SET Status = IF(p_status = 'ACTIVE' AND v_stock = 0, 'OUT_OF_STOCK', p_status) WHERE ProductID = p_product_id;
+  SELECT p_product_id AS ProductID;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
