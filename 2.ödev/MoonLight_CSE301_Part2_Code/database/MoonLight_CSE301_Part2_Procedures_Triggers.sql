@@ -26,6 +26,23 @@ SET NAMES utf8mb4;
 DELIMITER $$
 
 -- =====================================================================
+-- A. ACCOUNTS AND AUTHENTICATION
+-- =====================================================================
+
+-- A1. Account lookup for login. Joins 3 tables (Users, Customer, Seller).
+DROP PROCEDURE IF EXISTS sp_get_user_by_email $$
+CREATE PROCEDURE sp_get_user_by_email(IN p_email VARCHAR(100))
+BEGIN
+  SELECT u.UserID, u.Email, u.PasswordHash, u.Role, u.Status AS UserStatus,
+         c.CustomerID, s.SellerID, s.Status AS SellerStatus,
+         COALESCE(c.FullName, s.StoreName, 'Administrator') AS DisplayName
+  FROM Users u
+  LEFT JOIN Customer c ON c.UserID = u.UserID
+  LEFT JOIN Seller   s ON s.UserID = u.UserID
+  WHERE u.Email = p_email;
+END $$
+
+-- =====================================================================
 -- B. CATALOGUE
 -- =====================================================================
 
