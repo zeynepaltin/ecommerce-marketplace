@@ -38,6 +38,15 @@ class CustomerRepository(Repository):
     def cart_update(self, cid, pid, qty):           return int(self.db.one("sp_cart_update", cid, pid, qty)["CartCount"])
     def addresses(self, cid):                       return self.db.call("sp_list_addresses", cid)
     def add_address(self, cid, city, district, line): return self.db.one("sp_add_address", cid, city, district, line)
+    def orders(self, cid):                          return self.db.call("sp_get_customer_orders", cid)
+
+
+class OrderRepository(Repository):
+    """Order detail queries shared by the customer and administrator pages."""
+    def header(self, oid, cid=None):                return self.db.one("sp_get_order_header", oid, cid)
+    def items(self, oid):                           return self.db.call("sp_get_order_items", oid)
+    def payments(self, oid):                        return self.db.call("sp_get_order_payments", oid)
+    def shipments(self, oid):                       return self.db.call("sp_get_order_shipments", oid)
 
 
 class SellerRepository(Repository):
