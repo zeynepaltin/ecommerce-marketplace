@@ -536,6 +536,17 @@ BEGIN
   UPDATE Orders SET TotalAmount = TotalAmount + NEW.Quantity * NEW.UnitPrice WHERE OrderID = NEW.OrderID;
 END $$
 
+-- T6. Cancelling an order puts the ordered quantities back into stock.
+DROP TRIGGER IF EXISTS trg_orders_after_update $$
+CREATE TRIGGER trg_orders_after_update AFTER UPDATE ON Orders FOR EACH ROW
+BEGIN
+  IF NEW.Status = 'CANCELLED' AND OLD.Status <> 'CANCELLED' THEN
+    UPDATE Inventory i JOIN OrderItem oi ON oi.ProductID = i.ProductID
+    SET i.Quantity = i.Quantity + oi.Quantity
+    WHERE oi.OrderID = NEW.OrderID;
+  END IF;
+END $$
+
 -- T7. Every stock change refreshes LastUpdated and keeps Product.Status in line with the stock.
 DROP TRIGGER IF EXISTS trg_inventory_before_update $$
 CREATE TRIGGER trg_inventory_before_update BEFORE UPDATE ON Inventory FOR EACH ROW
