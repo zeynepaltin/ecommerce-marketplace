@@ -36,6 +36,8 @@ class CustomerRepository(Repository):
     def cart_count(self, cid):                      return int(self.db.one("sp_get_cart_count", cid)["CartCount"])
     def cart_add(self, cid, pid, qty):              return int(self.db.one("sp_cart_add", cid, pid, qty)["CartCount"])
     def cart_update(self, cid, pid, qty):           return int(self.db.one("sp_cart_update", cid, pid, qty)["CartCount"])
+    def addresses(self, cid):                       return self.db.call("sp_list_addresses", cid)
+    def add_address(self, cid, city, district, line): return self.db.one("sp_add_address", cid, city, district, line)
 
 
 class SellerRepository(Repository):

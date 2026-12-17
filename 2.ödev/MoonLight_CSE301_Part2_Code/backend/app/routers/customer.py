@@ -53,3 +53,19 @@ def cart_update(request: Request, product_id: int = Form(...), quantity: int = F
     return redirect("/cart")
 
 
+@router.get("/addresses")
+def addresses(request: Request, user=Depends(customer_only), db: Database = Depends(get_db)):
+    return render(request, "addresses.html", addresses=CustomerRepository(db).addresses(user["customer_id"]))
+
+
+@router.post("/addresses")
+def add_address(request: Request, city: str = Form(...), district: str = Form(...), address_line: str = Form(...),
+                next: str = Form("/addresses"), user=Depends(customer_only), db: Database = Depends(get_db)):
+    try:
+        CustomerRepository(db).add_address(user["customer_id"], city, district, address_line)
+        SessionManager.flash(request, "The address has been saved.")
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+    return redirect(safe_next(next, "/addresses"))
+
+

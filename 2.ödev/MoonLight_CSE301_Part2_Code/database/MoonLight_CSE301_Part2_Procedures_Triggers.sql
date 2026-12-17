@@ -238,6 +238,25 @@ BEGIN
   SELECT COALESCE(SUM(Quantity), 0) AS CartCount FROM CartItem WHERE CartID = v_cart_id;
 END $$
 
+-- C5. Addresses of a customer.
+DROP PROCEDURE IF EXISTS sp_list_addresses $$
+CREATE PROCEDURE sp_list_addresses(IN p_customer_id INT)
+BEGIN
+  SELECT AddressID, City, District, AddressLine FROM Address
+  WHERE CustomerID = p_customer_id ORDER BY AddressID;
+END $$
+
+-- C6. New address.
+DROP PROCEDURE IF EXISTS sp_add_address $$
+CREATE PROCEDURE sp_add_address(IN p_customer_id INT, IN p_city VARCHAR(100), IN p_district VARCHAR(100), IN p_line VARCHAR(255))
+BEGIN
+  IF TRIM(p_city) = '' OR TRIM(p_district) = '' OR TRIM(p_line) = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'City, district and address line are required.';
+  END IF;
+  INSERT INTO Address (CustomerID, City, District, AddressLine) VALUES (p_customer_id, TRIM(p_city), TRIM(p_district), TRIM(p_line));
+  SELECT LAST_INSERT_ID() AS AddressID;
+END $$
+
 -- =====================================================================
 -- E. SELLER OPERATIONS
 -- =====================================================================
