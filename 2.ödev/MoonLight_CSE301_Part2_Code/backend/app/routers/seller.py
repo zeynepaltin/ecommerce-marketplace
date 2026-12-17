@@ -44,3 +44,33 @@ def dashboard(request: Request, user=Depends(seller_only), db: Database = Depend
                   top=repo.top_products(user["seller_id"], 5))
 
 
+@router.get("/products")
+def products(request: Request, user=Depends(seller_only), db: Database = Depends(get_db)):
+    return render(request, "seller/products.html", products=SellerRepository(db).products(user["seller_id"]),
+                  categories=CatalogRepository(db).categories())
+
+
+@router.post("/products")
+def add_product(request: Request, name: str = Form(...), category_id: int = Form(...), price: str = Form(...),
+                quantity: int = Form(...), user=Depends(seller_only), db: Database = Depends(get_db)):
+    run(request, lambda: SellerRepository(db).add_product(user["seller_id"], category_id, name, to_price(price), quantity),
+        "The product has been added to your store.")
+    return redirect("/seller/products")
+
+
+@router.post("/products/{product_id}")
+def update_product(request: Request, product_id: int, name: str = Form(...), category_id: int = Form(...),
+                   price: str = Form(...), status: str = Form(...), user=Depends(seller_only), db: Database = Depends(get_db)):
+    run(request, lambda: SellerRepository(db).update_product(user["seller_id"], product_id, name, to_price(price), category_id, status),
+        "The product has been updated.")
+    return redirect("/seller/products")
+
+
+@router.post("/products/{product_id}/stock")
+def update_stock(request: Request, product_id: int, quantity: int = Form(...), user=Depends(seller_only),
+                 db: Database = Depends(get_db)):
+    run(request, lambda: SellerRepository(db).update_stock(user["seller_id"], product_id, quantity),
+        "The stock quantity has been updated.")
+    return redirect("/seller/products")
+
+
