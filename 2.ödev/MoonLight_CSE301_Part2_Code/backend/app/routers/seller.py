@@ -74,3 +74,10 @@ def update_stock(request: Request, product_id: int, quantity: int = Form(...), u
     return redirect("/seller/products")
 
 
+@router.get("/orders")
+def orders(request: Request, user=Depends(seller_only), db: Database = Depends(get_db)):
+    rows = SellerRepository(db).pending_items(user["seller_id"])
+    groups = [{"order": items[0], "lines": items} for _, g in groupby(rows, key=lambda r: r["OrderID"]) for items in [list(g)]]
+    return render(request, "seller/orders.html", groups=groups)
+
+
