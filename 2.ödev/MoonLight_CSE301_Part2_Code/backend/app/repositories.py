@@ -66,3 +66,9 @@ class SellerRepository(Repository):
     def shipments(self, sid):                       return self.db.call("sp_seller_shipments", sid)
     def update_shipment(self, sid, shid, status, tracking):
         return self.db.one("sp_seller_update_shipment", sid, shid, status, tracking)
+
+
+class AdminRepository(Repository):
+    def dashboard(self):                            return self.db.one("sp_admin_dashboard")
+    def orders_by_status(self):                     return self.db.call("sp_admin_orders_by_status")
+    def top_sellers(self, limit=5):                 return self.db.call("sp_admin_top_sellers", limit)
