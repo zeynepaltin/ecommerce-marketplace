@@ -603,6 +603,49 @@ BEGIN
 END $$
 
 -- =====================================================================
+-- F. ADMINISTRATION
+-- =====================================================================
+
+-- F1. Platform figures.
+DROP PROCEDURE IF EXISTS sp_admin_dashboard $$
+CREATE PROCEDURE sp_admin_dashboard()
+BEGIN
+  SELECT
+    (SELECT COUNT(*) FROM Customer) AS Customers,
+    (SELECT COUNT(*) FROM Seller WHERE Status = 'ACTIVE') AS ActiveSellers,
+    (SELECT COUNT(*) FROM Seller WHERE Status = 'PENDING') AS PendingSellers,
+    (SELECT COUNT(*) FROM Product WHERE Status = 'ACTIVE') AS ActiveProducts,
+    (SELECT COUNT(*) FROM Orders) AS Orders,
+    (SELECT COALESCE(SUM(TotalAmount), 0) FROM Orders WHERE Status <> 'CANCELLED') AS Revenue,
+    (SELECT COUNT(*) FROM Shipment WHERE Status IN ('PREPARING', 'SHIPPED')) AS OpenShipments,
+    (SELECT ROUND(AVG(Rating), 2) FROM Review) AS AvgRating;
+END $$
+
+-- F2. Number and value of orders per status.
+DROP PROCEDURE IF EXISTS sp_admin_orders_by_status $$
+CREATE PROCEDURE sp_admin_orders_by_status()
+BEGIN
+  SELECT Status, COUNT(*) AS OrderCount, SUM(TotalAmount) AS Amount
+  FROM Orders GROUP BY Status
+  ORDER BY FIELD(Status, 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED');
+END $$
+
+-- F3. Best sellers by revenue. Joins 4 tables (Seller, Product, OrderItem, Orders).
+DROP PROCEDURE IF EXISTS sp_admin_top_sellers $$
+CREATE PROCEDURE sp_admin_top_sellers(IN p_limit INT)
+BEGIN
+  SELECT s.SellerID, s.StoreName, COUNT(DISTINCT o.OrderID) AS OrderCount, SUM(oi.Quantity * oi.UnitPrice) AS Revenue
+  FROM Seller s
+  JOIN Product   p  ON p.SellerID   = s.SellerID
+  JOIN OrderItem oi ON oi.ProductID = p.ProductID
+  JOIN Orders    o  ON o.OrderID    = oi.OrderID
+  WHERE o.Status <> 'CANCELLED'
+  GROUP BY s.SellerID, s.StoreName
+  ORDER BY Revenue DESC
+  LIMIT p_limit;
+END $$
+
+-- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
 
