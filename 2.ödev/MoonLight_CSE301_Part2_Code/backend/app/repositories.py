@@ -76,3 +76,7 @@ class AdminRepository(Repository):
     def count_users(self, role, status, q):         return self.db.one("sp_admin_count_users", role, status, q)["Total"]
     def set_user_status(self, admin_uid, uid, status): return self.db.one("sp_admin_set_user_status", admin_uid, uid, status)
     def set_seller_status(self, sid, status):       return self.db.one("sp_admin_set_seller_status", sid, status)
+    def add_category(self, name, desc):             return self.db.one("sp_admin_add_category", name, desc)
+    def update_category(self, cid, name, desc):     return self.db.one("sp_admin_update_category", cid, name, desc)
+    def orders(self, status, limit, offset):        return self.db.call("sp_admin_list_orders", status, limit, offset)
+    def count_orders(self, status):                 return self.db.one("sp_admin_count_orders", status)["Total"]

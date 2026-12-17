@@ -710,6 +710,55 @@ BEGIN
   SELECT p_seller_id AS SellerID;
 END $$
 
+-- F8. New category (names must be unique).
+DROP PROCEDURE IF EXISTS sp_admin_add_category $$
+CREATE PROCEDURE sp_admin_add_category(IN p_name VARCHAR(100), IN p_description TEXT)
+BEGIN
+  IF TRIM(p_name) = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Category name is required.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM Category WHERE CategoryName = TRIM(p_name)) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A category with this name already exists.';
+  END IF;
+  INSERT INTO Category (CategoryName, Description) VALUES (TRIM(p_name), NULLIF(TRIM(p_description), ''));
+  SELECT LAST_INSERT_ID() AS CategoryID;
+END $$
+
+-- F9. Rename a category or change its description.
+DROP PROCEDURE IF EXISTS sp_admin_update_category $$
+CREATE PROCEDURE sp_admin_update_category(IN p_category_id INT, IN p_name VARCHAR(100), IN p_description TEXT)
+BEGIN
+  IF TRIM(p_name) = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Category name is required.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM Category WHERE CategoryName = TRIM(p_name) AND CategoryID <> p_category_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A category with this name already exists.';
+  END IF;
+  UPDATE Category SET CategoryName = TRIM(p_name), Description = NULLIF(TRIM(p_description), '') WHERE CategoryID = p_category_id;
+  SELECT p_category_id AS CategoryID;
+END $$
+
+-- F10. Order list for administrators. Joins 3 tables (Orders, Customer, Address).
+DROP PROCEDURE IF EXISTS sp_admin_list_orders $$
+CREATE PROCEDURE sp_admin_list_orders(IN p_status VARCHAR(20), IN p_limit INT, IN p_offset INT)
+BEGIN
+  SELECT o.OrderID, o.OrderDate, cu.FullName, a.City, o.TotalAmount, o.Status,
+         (SELECT COUNT(*) FROM Shipment sh WHERE sh.OrderID = o.OrderID) AS ShipmentCount
+  FROM Orders o
+  JOIN Customer cu ON cu.CustomerID = o.CustomerID
+  JOIN Address  a  ON a.AddressID   = o.AddressID
+  WHERE p_status IS NULL OR p_status = '' OR o.Status = p_status
+  ORDER BY o.OrderDate DESC
+  LIMIT p_limit OFFSET p_offset;
+END $$
+
+-- F11. Number of orders with a given status (all orders if empty).
+DROP PROCEDURE IF EXISTS sp_admin_count_orders $$
+CREATE PROCEDURE sp_admin_count_orders(IN p_status VARCHAR(20))
+BEGIN
+  SELECT COUNT(*) AS Total FROM Orders WHERE p_status IS NULL OR p_status = '' OR Status = p_status;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
