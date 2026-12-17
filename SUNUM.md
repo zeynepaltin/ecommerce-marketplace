@@ -1,0 +1,20 @@
+# Moon Light · Ekip katkıları
+
+CSE 301 · Çok satıcılı e-ticaret pazaryeri
+
+Asıl geliştirme deposuna erişim kayboldu. Bu dalda 17 Aralık 2026'da hazırlanan altı dokümantasyon commit'i, teslim raporunun 2. tablosundaki görevleri yedek depodaki kod ve testlerle eşleştirir. Bölümler uygulama akışını izler. Her başlıktaki isim, raporda o görevden sorumlu kişiyi gösterir. Bireysel geliştirme tarihleri bilinmiyor.
+
+### Yedekteki kayıtlar
+
+| Tarih | GitHub hesabı | Kaydedilen içerik |
+| --- | --- | --- |
+| 17 Ekim 2026 | zeynepaltin | [İlk proje yapısı ve veritabanı şeması](https://github.com/zeynepaltin/ecommerce-marketplace/commit/f4e4e608609eeee79b7ae10dbeafa3b3bd55e06f) |
+| 13 Kasım 2026 | mehmetcolaker | [Uygulama, SQL dosyaları, testler ve raporlar](https://github.com/zeynepaltin/ecommerce-marketplace/commit/539b01a5d97fc4b70bb52159d3384f5111232b16) |
+
+Aşağıdaki bağlantılar 13 Kasım sürümüne gider. Test bağlantıları ilgili senaryoları gösterir. Bu dokümantasyon çalışmasında testler yeniden çalıştırılmadı.
+
+## Mehmet Çolaker · Veri modeli ve performans ölçümü
+
+Bir sipariş birden çok ürün satırı içerebilir. [Orders ve OrderItem tablosu](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/database/MoonLight_CSE301_Part1_DB.sql#L125-L147) bu ilişkiyi `OrderID` üzerinden kurar. Her satırda ürün adedinin pozitif olması gerekir.
+
+[Database.call](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/backend/app/database.py#L41-L63) prosedür parametrelerini sorgudan ayrı iletir. [E2 ölçümünde](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/tools/efficiency_results.json#L28-L50) aynı müşterinin sipariş geçmişi için ayrı sorgular 24 gidiş-dönüş gerektirirken birleştirilmiş sorgu tek gidiş-dönüşle tamamlanır. Bu sonuç deneyde kullanılan örnek veriye aittir.

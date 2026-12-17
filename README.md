@@ -2,6 +2,10 @@
 
 CSE301 Database Management group project.
 
+**[Moon Light · Ekip katkıları ve kod bağlantıları](SUNUM.md)**
+
+Bu sunum dalı, yedek depodaki uygulamayı ve görev dağılımını geriye dönük olarak belgeler. [Part 2 kurulum kılavuzu](2.%C3%B6dev/MoonLight_CSE301_Part2_Code/README.md) güncel uygulamayı açıklar. Aşağıdaki notlar projenin ilk aşamasına aittir.
+
 ## Stack
 - Backend: Python, FastAPI
 - Database: MySQL
