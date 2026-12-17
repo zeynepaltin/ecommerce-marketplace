@@ -258,6 +258,75 @@ BEGIN
 END $$
 
 -- =====================================================================
+-- D. ORDERS, PAYMENTS AND REVIEWS (CUSTOMER)
+-- =====================================================================
+
+-- D2. Order history of a customer. Joins 4 tables (Orders, Address, OrderItem, Product).
+DROP PROCEDURE IF EXISTS sp_get_customer_orders $$
+CREATE PROCEDURE sp_get_customer_orders(IN p_customer_id INT)
+BEGIN
+  SELECT o.OrderID, o.OrderDate, o.TotalAmount, o.Status, a.City, a.District,
+         SUM(oi.Quantity) AS ItemCount, COUNT(DISTINCT p.SellerID) AS SellerCount
+  FROM Orders o
+  JOIN Address   a  ON a.AddressID = o.AddressID
+  JOIN OrderItem oi ON oi.OrderID  = o.OrderID
+  JOIN Product   p  ON p.ProductID = oi.ProductID
+  WHERE o.CustomerID = p_customer_id
+  GROUP BY o.OrderID, o.OrderDate, o.TotalAmount, o.Status, a.City, a.District
+  ORDER BY o.OrderDate DESC;
+END $$
+
+-- D3. Order header. Joins 4 tables (Orders, Customer, Users, Address).
+--     p_customer_id = NULL is used by administrators (any order).
+DROP PROCEDURE IF EXISTS sp_get_order_header $$
+CREATE PROCEDURE sp_get_order_header(IN p_order_id INT, IN p_customer_id INT)
+BEGIN
+  SELECT o.OrderID, o.OrderDate, o.TotalAmount, o.Status, o.CustomerID, cu.FullName, u.Email,
+         a.City, a.District, a.AddressLine
+  FROM Orders o
+  JOIN Customer cu ON cu.CustomerID = o.CustomerID
+  JOIN Users    u  ON u.UserID      = cu.UserID
+  JOIN Address  a  ON a.AddressID   = o.AddressID
+  WHERE o.OrderID = p_order_id AND (p_customer_id IS NULL OR o.CustomerID = p_customer_id);
+END $$
+
+-- D4. Order lines with the seller and the shipment of each line.
+--     Joins 5 tables (OrderItem, Product, Seller, ShipmentItem, Shipment).
+DROP PROCEDURE IF EXISTS sp_get_order_items $$
+CREATE PROCEDURE sp_get_order_items(IN p_order_id INT)
+BEGIN
+  SELECT oi.OrderItemID, oi.ProductID, p.ProductName, s.StoreName, oi.Quantity, oi.UnitPrice,
+         oi.Quantity * oi.UnitPrice AS LineTotal, sh.ShipmentID, sh.Status AS ShipmentStatus, sh.TrackingNumber
+  FROM OrderItem oi
+  JOIN Product p ON p.ProductID = oi.ProductID
+  JOIN Seller  s ON s.SellerID  = p.SellerID
+  LEFT JOIN ShipmentItem si ON si.OrderItemID = oi.OrderItemID
+  LEFT JOIN Shipment     sh ON sh.ShipmentID  = si.ShipmentID
+  WHERE oi.OrderID = p_order_id
+  ORDER BY s.StoreName, oi.OrderItemID;
+END $$
+
+-- D5. Payment records of an order.
+DROP PROCEDURE IF EXISTS sp_get_order_payments $$
+CREATE PROCEDURE sp_get_order_payments(IN p_order_id INT)
+BEGIN
+  SELECT PaymentID, Amount, PaymentMethod, Status FROM Payment WHERE OrderID = p_order_id ORDER BY PaymentID;
+END $$
+
+-- D6. Seller-specific shipments of an order. Joins 3 tables (Shipment, Seller, ShipmentItem).
+DROP PROCEDURE IF EXISTS sp_get_order_shipments $$
+CREATE PROCEDURE sp_get_order_shipments(IN p_order_id INT)
+BEGIN
+  SELECT sh.ShipmentID, s.StoreName, sh.TrackingNumber, sh.Status, COUNT(si.ShipmentItemID) AS ItemCount
+  FROM Shipment sh
+  JOIN Seller s ON s.SellerID = sh.SellerID
+  LEFT JOIN ShipmentItem si ON si.ShipmentID = sh.ShipmentID
+  WHERE sh.OrderID = p_order_id
+  GROUP BY sh.ShipmentID, s.StoreName, sh.TrackingNumber, sh.Status
+  ORDER BY sh.ShipmentID;
+END $$
+
+-- =====================================================================
 -- E. SELLER OPERATIONS
 -- =====================================================================
 
