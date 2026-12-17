@@ -51,3 +51,43 @@ def logout(request: Request):
     return redirect("/login")
 
 
+@router.get("/register")
+def register_form(request: Request):
+    return render(request, "register.html", kind="customer")
+
+
+@router.post("/register")
+def register(request: Request, full_name: str = Form(...), email: str = Form(...), phone: str = Form(""),
+             password: str = Form(...), password2: str = Form(...), db: Database = Depends(get_db)):
+    form = {"full_name": full_name, "email": email, "phone": phone}
+    if len(password) < 8 or password != password2:
+        SessionManager.flash(request, "Passwords must match and contain at least 8 characters.", "danger")
+        return render(request, "register.html", kind="customer", form=form)
+    try:
+        AccountRepository(db).register_customer(email.strip().lower(), PasswordHasher.hash(password), full_name.strip(), phone.strip())
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+        return render(request, "register.html", kind="customer", form=form)
+    SessionManager.flash(request, "Your account has been created. You can now sign in.")
+    return redirect("/login")
+
+
+@router.get("/register/seller")
+def register_seller_form(request: Request):
+    return render(request, "register.html", kind="seller")
+
+
+@router.post("/register/seller")
+def register_seller(request: Request, store_name: str = Form(...), email: str = Form(...), password: str = Form(...),
+                    password2: str = Form(...), db: Database = Depends(get_db)):
+    form = {"store_name": store_name, "email": email}
+    if len(password) < 8 or password != password2:
+        SessionManager.flash(request, "Passwords must match and contain at least 8 characters.", "danger")
+        return render(request, "register.html", kind="seller", form=form)
+    try:
+        AccountRepository(db).register_seller(email.strip().lower(), PasswordHasher.hash(password), store_name.strip())
+    except DatabaseError as e:
+        SessionManager.flash(request, e.message, "danger")
+        return render(request, "register.html", kind="seller", form=form)
+    SessionManager.flash(request, "Your store has been registered and is waiting for administrator approval. You can sign in now.")
+    return redirect("/login")
