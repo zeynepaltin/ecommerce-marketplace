@@ -517,6 +517,29 @@ BEGIN
   ORDER BY o.OrderDate, o.OrderID, oi.OrderItemID;
 END $$
 
+-- E8. Create a shipment containing all waiting items of the seller in one order.
+DROP PROCEDURE IF EXISTS sp_seller_create_shipment $$
+CREATE PROCEDURE sp_seller_create_shipment(IN p_seller_id INT, IN p_order_id INT)
+BEGIN
+  DECLARE v_shipment_id INT;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+  IF NOT EXISTS (SELECT 1 FROM OrderItem oi JOIN Product p ON p.ProductID = oi.ProductID JOIN Orders o ON o.OrderID = oi.OrderID
+                 LEFT JOIN ShipmentItem si ON si.OrderItemID = oi.OrderItemID
+                 WHERE oi.OrderID = p_order_id AND p.SellerID = p_seller_id AND o.Status = 'PROCESSING' AND si.ShipmentItemID IS NULL) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'There are no items of your store waiting for shipment in this order.';
+  END IF;
+  START TRANSACTION;
+    INSERT INTO Shipment (OrderID, SellerID, TrackingNumber, Status) VALUES (p_order_id, p_seller_id, NULL, 'PREPARING');
+    SET v_shipment_id = LAST_INSERT_ID();
+    INSERT INTO ShipmentItem (ShipmentID, OrderItemID)
+    SELECT v_shipment_id, oi.OrderItemID
+    FROM OrderItem oi JOIN Product p ON p.ProductID = oi.ProductID
+    WHERE oi.OrderID = p_order_id AND p.SellerID = p_seller_id
+      AND NOT EXISTS (SELECT 1 FROM ShipmentItem x WHERE x.OrderItemID = oi.OrderItemID);
+  COMMIT;
+  SELECT v_shipment_id AS ShipmentID;
+END $$
+
 -- =====================================================================
 -- G. TRIGGERS
 -- =====================================================================
@@ -598,6 +621,18 @@ BEGIN
     UPDATE Product SET Status = 'OUT_OF_STOCK' WHERE ProductID = NEW.ProductID AND Status = 'ACTIVE';
   ELSEIF NEW.Quantity > 0 AND OLD.Quantity = 0 THEN
     UPDATE Product SET Status = 'ACTIVE' WHERE ProductID = NEW.ProductID AND Status = 'OUT_OF_STOCK';
+  END IF;
+END $$
+
+-- T8. A shipment may only contain items of its own order whose products belong to its own seller (BR11).
+DROP TRIGGER IF EXISTS trg_shipmentitem_before_insert $$
+CREATE TRIGGER trg_shipmentitem_before_insert BEFORE INSERT ON ShipmentItem FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Shipment sh
+                 JOIN OrderItem oi ON oi.OrderItemID = NEW.OrderItemID
+                 JOIN Product p ON p.ProductID = oi.ProductID
+                 WHERE sh.ShipmentID = NEW.ShipmentID AND oi.OrderID = sh.OrderID AND p.SellerID = sh.SellerID) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'An order item can only be shipped by its own seller within its own order.';
   END IF;
 END $$
 
