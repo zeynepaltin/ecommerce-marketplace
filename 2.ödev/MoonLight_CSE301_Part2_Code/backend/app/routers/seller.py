@@ -81,3 +81,10 @@ def orders(request: Request, user=Depends(seller_only), db: Database = Depends(g
     return render(request, "seller/orders.html", groups=groups)
 
 
+@router.post("/orders/{order_id}/ship")
+def create_shipment(request: Request, order_id: int, user=Depends(seller_only), db: Database = Depends(get_db)):
+    run(request, lambda: SellerRepository(db).create_shipment(user["seller_id"], order_id),
+        f"A shipment has been created for order #{order_id}. Add the tracking number when you hand it to the carrier.")
+    return redirect("/seller/shipments")
+
+
