@@ -42,3 +42,13 @@ def products(request: Request, category: int | None = None, q: str = "", sort: s
                   q=q, sort=sort, sorts=SORTS, pager=pager, category=category)
 
 
+@router.get("/products/{product_id}")
+def product_detail(request: Request, product_id: int, db: Database = Depends(get_db)):
+    repo = CatalogRepository(db)
+    product = repo.product(product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    SessionManager.remember_product(request, product_id)
+    return render(request, "product_detail.html", product=product, reviews=repo.reviews(product_id))
+
+
