@@ -42,3 +42,11 @@ Bir sipariş birden çok ürün satırı içerebilir. [Orders ve OrderItem tablo
 [Yorum işlemi](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/backend/app/repositories.py#L44-L45) müşteri, ürün, puan ve yorum metnini `sp_add_review` prosedürüne gönderir. [Yorum tetikleyicisi](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/database/MoonLight_CSE301_Part2_Procedures_Triggers.sql#L922-L928) ilgili müşterinin ürünü içeren teslim edilmiş bir siparişi olup olmadığını satır eklenmeden önce kontrol eder.
 
 [Veritabanı testi](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/tests/test_database.py#L195-L202) teslim alınan ürüne yorum ekler. Ardından teslim alınmayan ürüne yorum yazma girişiminin ve 6 puanlık değerlendirmenin reddedilmesini ayrı ayrı sınar.
+
+## Ulaş Budak · Yönetici paneli ve uçtan uca web testleri
+
+[Yönetici paneli](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/backend/app/routers/admin.py#L37-L40) platform özetini, sipariş durumlarını, en iyi satıcıları ve çevrimiçi kullanıcıları gösterir. [AdminRepository.top_sellers](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/backend/app/repositories.py#L71-L75) listedeki satıcı sayısını SQL prosedürüne iletir.
+
+[Yetki testi](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/tests/test_web.py#L59-L61) müşterinin yönetici paneline erişemediğini kontrol eder. [Mağaza onayı testi](https://github.com/zeynepaltin/ecommerce-marketplace/blob/539b01a5d97fc4b70bb52159d3384f5111232b16/2.%C3%B6dev/MoonLight_CSE301_Part2_Code/tests/test_web.py#L137-L153) yeni satıcının başvurusundan yöneticinin hesabı etkinleştirmesine kadar olan adımları izler.
+
+**Canlı gösterim** için yerel kopyada `top_sellers(5)` çağrısını `top_sellers(3)` olarak değiştirip paneli yenileyin. Listede en fazla üç satıcı görünür.
